@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <title>吃飽再走</title>
-<meta name="description" content="台灣妖怪夜市塔防：擺攤把餓鬼餵飽，不用下載，點開就玩。">
+<meta name="description" content="台灣妖怪夜市塔防：擺攤位把妖怪餵飽，不用下載，點開就玩。">
 <meta property="og:type" content="website">
 <meta property="og:title" content="吃飽再走">
-<meta property="og:description" content="台灣妖怪夜市塔防：擺攤把餓鬼餵飽，不用下載，點開就玩。">
+<meta property="og:description" content="台灣妖怪夜市塔防：擺攤位把妖怪餵飽，不用下載，點開就玩。">
 <meta property="og:url" content="https://kuangc0912-boop.github.io/chibao-zaizou/">
 <meta property="og:image" content="https://kuangc0912-boop.github.io/chibao-zaizou/thumb.png">
 <meta property="og:image:width" content="1200">
@@ -17,8 +17,8 @@
 <link rel="apple-touch-icon" href="icon.png">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#e5412d">
-<link rel="stylesheet" href="css/font.css?v=6c89776a">
-<link rel="stylesheet" href="css/style.css?v=f39858c8">
+<link rel="stylesheet" href="css/font.css?v=7374684b">
+<link rel="stylesheet" href="css/style.css?v=01a105ec">
 </head>
 <body>
 <div id="app">
@@ -32,7 +32,7 @@
     <canvas id="board" role="img" aria-label="夜市棋盤"></canvas>
     <div class="hole" id="hole"></div>
     <header class="hud">
-      <div class="pill" id="hLives" title="供品，被偷光就輸了"><canvas class="ar" data-art="icon:peach" style="width:30px;height:30px" aria-hidden="true"></canvas><b>20</b></div>
+      <div class="pill" id="hLives" title="供品，變成 0 就輸了"><canvas class="ar" data-art="icon:peach" style="width:30px;height:30px" aria-hidden="true"></canvas><b>20</b></div>
       <div class="pill" id="hCoins" title="元"><canvas class="ar" data-art="icon:coin" style="width:30px;height:30px" aria-hidden="true"></canvas><b>0</b></div>
       <div class="pill wave" id="hWave"></div>
       <span class="sp"></span>
@@ -51,8 +51,8 @@
         <div class="ctrl">
           <button class="tool hero" id="bHero"></button>
           <button class="tool" id="bCrack" aria-label="鞭炮：炸暈一圈妖怪" title="鞭炮（W）"><canvas class="ar" data-art="icon:crack" style="width:38px;height:38px" aria-hidden="true"></canvas><span class="tl">鞭炮</span><span class="cd"></span><span class="n"></span></button>
-          <button class="tool" id="bExtra" aria-label="加菜：一台攤車 6 秒內手速 2.4 倍" title="加菜（E）"><canvas class="ar" data-art="icon:extra" style="width:38px;height:38px" aria-hidden="true"></canvas><span class="tl">加菜</span><span class="cd"></span><span class="n"></span></button>
-          <button class="start" id="bStart" title="開門（空白鍵）"></button>
+          <button class="tool" id="bExtra" aria-label="加菜：一台攤位 6 秒內快 2.4 倍" title="加菜（E）"><canvas class="ar" data-art="icon:extra" style="width:38px;height:38px" aria-hidden="true"></canvas><span class="tl">加菜</span><span class="cd"></span><span class="n"></span></button>
+          <button class="start" id="bStart" title="開始（空白鍵）"></button>
         </div>
         <div id="slot"></div>
         <div class="info" id="info" hidden></div>
@@ -65,16 +65,16 @@
   <section id="pageScr" class="scr" hidden></section>
   <div class="turn" id="turn" hidden><svg viewBox="0 0 64 64" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><rect x="27" y="8" width="26" height="46" rx="5"/><path d="M37 47h6M17 50C8 43 6 31 11 20M4 25l7-7 6 8"/></svg><b>把手機轉直來玩</b><span>直的畫面，棋盤比較大。</span></div>
 </div>
-<script src="js/data.js?v=41eef073"></script>
-<script src="js/engine.js?v=fe2ee567"></script>
+<script src="js/data.js?v=5e30fa0a"></script>
+<script src="js/engine.js?v=2df25c9a"></script>
 <script src="js/art.js?v=c31ef1bd"></script>
-<script src="js/render.js?v=91806023"></script>
-<script src="js/scenes.js?v=e60bbd66"></script>
-<script src="js/demo.js?v=c54927c3"></script>
+<script src="js/render.js?v=6a0db84a"></script>
+<script src="js/scenes.js?v=c9e1c471"></script>
+<script src="js/demo.js?v=2a77e180"></script>
 <script src="js/audio.js?v=58dd48e8"></script>
-<script src="js/save.js?v=286f6c9e"></script>
-<script src="js/battle.js?v=2caee10a"></script>
-<script src="js/ui.js?v=8ff7495d"></script>
-<script src="js/main.js?v=ce991cc5"></script>
+<script src="js/save.js?v=ade26514"></script>
+<script src="js/battle.js?v=9f586d4f"></script>
+<script src="js/ui.js?v=610b01f0"></script>
+<script src="js/main.js?v=1a6c6e50"></script>
 </body>
 </html>

@@ -193,8 +193,8 @@ class View {
       case 'spawn': if (e.f.age === 0 && !e.f.child) this.burst(e.f.x, e.f.y, e.boss ? 16 : 3, { c: ['#8ff5dc', '#c9fff2'], v: 1.4, g: -1.5, life: .7, r: .07 }); if (e.boss) this.kick(7); break;
       case 'wave': this.openT = 0; this.leadOut(); break;
       case 'build': e.s._born = T; this.burst(e.s.x, e.s.y + .35, 10, { c: ['#fff4de', '#d9c49a'], v: 2.2, g: 1.5, k: 'puff', r: .11, life: .5 }); this.lightKey = ''; break;
-      case 'merge': e.s._pop = T; this.star(e.s.x, e.s.y - .2, 1.5, { life: .34 }); this.burst(e.s.x, e.s.y - .2, 16, { c: [SUN, '#fff', RED], v: 4, k: 'star', r: .1, life: .7 }); this.text(e.s.freeSpec ? '合併！免費選招牌' : `合併！${e.s.lv} 級`, e.s.x, e.s.y - .9, { c: SUN, size: .34, life: 1.3, pop: 1 }); break;
-      case 'upgrade': e.s._pop = T; this.ring(e.s.x, e.s.y + .1, 1, SUN, { life: .45 }); this.burst(e.s.x, e.s.y - .1, 12, { c: [SUN, '#fff'], v: 3.2, k: 'star', r: .09, life: .6 }); this.text(e.s.lv === 4 ? '招牌菜上桌！' : `${e.s.lv} 級`, e.s.x, e.s.y - .9, { c: SUN, size: .33, life: 1.1, pop: 1 }); break;
+      case 'merge': e.s._pop = T; this.star(e.s.x, e.s.y - .2, 1.5, { life: .34 }); this.burst(e.s.x, e.s.y - .2, 16, { c: [SUN, '#fff', RED], v: 4, k: 'star', r: .1, life: .7 }); this.text(e.s.freeSpec ? '合併！免費升 4 級' : `合併！${e.s.lv} 級`, e.s.x, e.s.y - .9, { c: SUN, size: .34, life: 1.3, pop: 1 }); break;
+      case 'upgrade': e.s._pop = T; this.ring(e.s.x, e.s.y + .1, 1, SUN, { life: .45 }); this.burst(e.s.x, e.s.y - .1, 12, { c: [SUN, '#fff'], v: 3.2, k: 'star', r: .09, life: .6 }); this.text(e.s.lv === 4 ? '4 級！' : `${e.s.lv} 級`, e.s.x, e.s.y - .9, { c: SUN, size: .33, life: 1.1, pop: 1 }); break;
       case 'move': for (const s of [e.s, e.o]) if (s) { s._pop = T; this.burst(s.x, s.y + .35, 7, { c: '#e8d8b8', v: 1.8, g: 1, k: 'puff', r: .1, life: .45 }); } break;
       case 'ready': e.s._pop = T; this.ring(e.s.x, e.s.y + .2, .7, CREAM, { life: .3 }); break;
       case 'sell': this.burst(e.x, e.y, 12, { c: [SUN, '#fff0b0'], v: 3, up: 2, r: .09, life: .7 }); this.text('+' + e.n, e.x, e.y - .3, { c: SUN, icon: 'coin' }); break;
@@ -206,9 +206,9 @@ class View {
       case 'freeze': this.burst(e.f.x, e.f.y - .2, 7, { c: ['#dff8ff', '#8fd3ee'], k: 'shard', v: 2.4, life: .5, r: .09 }); break;
       case 'fed': {
         this.ghosts.push({ type: e.type, x: e.x, y: e.y, t: 0, life: e.boss ? 2.4 : .95 + Math.random() * .25, boss: e.boss, sw: Math.random() * 6, dir: Math.random() < .5 ? -1 : 1 }); this.burst(e.x, e.y - .2, e.boss ? 40 : 5, { c: e.boss ? [SUN, RED, '#fff', '#3bb79a', '#ff9dbd'] : [SUN, '#fff4de'], k: e.boss ? 'sq' : 'dot', v: e.boss ? 5 : 2, up: 1.5, life: e.boss ? 1.4 : .5, r: e.boss ? .1 : .06 });
-        if (e.n) this.text('+' + e.n, e.x, e.y - .55, { c: SUN, size: e.boss ? .46 : .27, icon: 'coin', life: e.boss ? 1.6 : .75 }); if (e.boss) { this.kick(8); this.ring(e.x, e.y, 3.2, SUN, { life: .8, w: .16 }); this.text('嗝～～～', e.x, e.y - 1.5, { size: .6, life: 1.8, pop: 1 }); } else if (e.type === 'fat' || (e.type !== 'ppr' && L.ok('burp', T, 1.6))) this.text('嗝～', e.x + .35, e.y - .95, { size: .24, life: .8 }); break;
+        if (e.n) this.text('+' + e.n, e.x, e.y - .55, { c: SUN, size: e.boss ? .46 : .27, icon: 'coin', life: e.boss ? 1.6 : .75 }); if (e.boss) { this.kick(8); this.ring(e.x, e.y, 3.2, SUN, { life: .8, w: .16 }); this.text('嗝～～～', e.x, e.y - 1.5, { size: .6, life: 1.8, pop: 1 }); } else if (!this.plain && (e.type === 'fat' || (e.type !== 'ppr' && L.ok('burp', T, 1.6)))) this.text('嗝～', e.x + .35, e.y - .95, { size: .24, life: .8 }); break;
       }
-      case 'combo': this.text(`連吃 ${e.n}！`, e.x, e.y - 1.1, { size: .4, c: '#fff', line: RED, life: 1.3, pop: 1 }); this.text('+' + e.coin, e.x, e.y - .6, { c: SUN, icon: 'coin', life: 1.2 }); break;
+      case 'combo': this.text(`連續餵飽 ${e.n} 隻！`, e.x, e.y - 1.1, { size: .4, c: '#fff', line: RED, life: 1.3, pop: 1 }); this.text('+' + e.coin, e.x, e.y - .6, { c: SUN, icon: 'coin', life: 1.2 }); break;
       case 'burp': this.ring(e.x, e.y, 1.15, '#a6d43e', { life: .4, fill: 'rgba(150,200,50,.28)', w: .12 }); this.burst(e.x, e.y, 8, { c: ['#a6d43e', '#d6ee8a'], k: 'puff', v: 2, g: -1, r: .13, life: .6 }); break;
       case 'twin': this.text('買一送一', e.s.x, e.s.y - 1, { size: .22, life: .6, c: '#d8c1ff' }); break;
       case 'aura': if (e.s.type === 'stinky') { if (L.ok('st' + e.s.id, T, .55)) this.ring(e.s.x, e.s.y, e.s.st.range, '#9ccc3c', { life: .9, w: .07, fill: 'rgba(156,204,60,.10)' }); } else this.burst(e.s.x, e.s.y - .2, 6, { c: ['#fff', '#cdf1ff'], w: e.s.st.range * 1.8, v: .6, g: 1.4, life: .9, r: .06 }); break;
@@ -226,7 +226,7 @@ class View {
       case 'sit': this.text('請坐', e.f.x, e.f.y - .85, { size: .23, life: .7 }); break;
       case 'crave': e.f._crave = T; break;
       case 'hide': this.burst(e.f.x, e.f.y - .3, 5, { c: '#c9d6c0', k: 'puff', v: 1, g: -1, r: .12, life: .5 }); break;
-      case 'lured': if (L.ok('lured' + e.f.type, T, .9)) this.text('好香', e.f.x, e.f.y - .85, { icon: e.fl, size: .25, life: .9, up: .35 }); break;
+      case 'lured': if (L.ok('lured' + e.f.type, T, .9)) this.text('走這邊！', e.f.x, e.f.y - .85, { icon: e.fl, size: .25, life: .9, up: .35 }); break;
       case 'shield': this.ring(e.f.x, e.f.y - .2, 1.8, '#ffc6d6', { life: .55, w: .08, fill: 'rgba(255,190,210,.14)' }); break;
       case 'leap': this.burst(e.f.x, e.f.y + .1, 7, { c: ['#a7e8f5', '#fff'], v: 2.6, up: 1.5, life: .5 }); break;
       case 'wind': e.f._wind = T; break;
@@ -234,13 +234,13 @@ class View {
       case 'charge': this.kick(6); this.text('暴衝！', e.f.x, e.f.y - 1.8, { size: .5, c: '#fff', line: '#8e1f1a', pop: 1, life: 1 }); this.burst(e.f.x, e.f.y + .1, 14, { c: '#e8d8b8', k: 'puff', v: 3, g: 0, r: .16, life: .6 }); break;
       case 'devour': for (const f of e.list) this.ghosts.push({ type: f.type, x: f.x, y: f.y, t: 0, life: .45, eat: e.f, belly: 1 - f.hp / f.max }); this.text(e.list.length ? '一口吞！' : '吃了個空氣', e.f.x, e.f.y - 1.9, { size: .5, c: '#d8ffe9', line: '#123f3b', pop: 1, life: 1.1 }); this.kick(6); break;
       case 'leak': this.hitT = 0; this.flash = 1; this.kick(e.n > 2 ? 9 : 5); this.burst(e.x, e.y - .5, 6 + e.n * 2, { c: ['#ffd9d9', '#ff9aa8'], v: 3.6, up: 2.5, life: .8, r: .13 }); this.text('−' + e.n, e.x, e.y - 1, { size: .5, c: '#ff9aa8', icon: 'peach', pop: 1, life: 1.2 }); break;
-      case 'early': this.text(`提早開門 +${e.n}`, 4, 4.4, { size: .34, c: SUN, life: 1 }); break;
+      case 'early': this.text(`提早開始 +${e.n}`, 4, 4.4, { size: .34, c: SUN, life: 1 }); break;
     }
   }
   onReact(e) {
-    const T = this.t, R = NM.REACTIONS[e.key], sec = e.sk && NM.SECRETS[e.sk], [a, b] = e.key.split('+'), ca = FL[a].color, cb = FL[b].color;
+    const T = this.t, R = NM.REACTIONS[e.key], sec = e.sk && !this.plain && NM.SECRETS[e.sk], [a, b] = e.key.split('+'), ca = FL[a].color, cb = FL[b].color;
     this.ring(e.x, e.y - .1, e.key === 'salty+spicy' || e.key === 'spicy+sweet' ? 1.2 : .8, ca, { life: .34, w: .12 }); this.ring(e.x, e.y - .1, .55, cb, { life: .3, w: .1 }); this.burst(e.x, e.y - .2, sec ? 14 : 7, { c: [ca, cb, '#fff'], v: sec ? 4.6 : 3.2, up: 1, life: .55, r: .085, k: sec ? 'star' : 'dot' });
-    if (sec) { this.star(e.x, e.y - .2, 1.35, { c: SUN, life: .3 }); if (this.lim.ok('rx' + e.sk, T, .5)) this.text(sec.name + '！', e.x, e.y - 1, { size: .36, c: SUN, line: '#8e1f1a', life: 1.15, pop: 1 }); } else if (this.lim.ok('rx' + e.key, T, .5)) this.text(R.name, e.x, e.y - .9, { size: .27, c: '#fff', line: FL[b].dark, life: .85, pop: 1 });
+    if (sec) { this.star(e.x, e.y - .2, 1.35, { c: SUN, life: .3 }); if (this.lim.ok('rx' + e.sk, T, .5)) this.text(sec.name + '！', e.x, e.y - 1, { size: .36, c: SUN, line: '#8e1f1a', life: 1.15, pop: 1 }); } else if (this.lim.ok('rx' + e.key, T, .5)) this.text(R.fx + '！', e.x, e.y - .9, { size: this.plain ? .34 : .27, c: '#fff', line: FL[b].dark, life: .85, pop: 1 });
   }
 
   /* ───────── 每一格 ───────── */
@@ -272,8 +272,8 @@ class View {
     this.game.stage.map.forEach((row, y) => { for (let x = 0; x < 8; x++) if (row[x] === 'W') { const p = Math.sin(t * 1.1 + x * 2.1 + y * 1.3), X = this.px(x + .3 + p * .1), Y = this.py(y + .35 + ((x + y) % 3) * .16); g.moveTo(X, Y); g.quadraticCurveTo(X + S * .1, Y - S * .06, X + S * .2, Y); g.quadraticCurveTo(X + S * .3, Y + S * .06, X + S * .4, Y); } }); g.stroke();
   }
   /* ───────── 路線指引 ─────────
-   * 亮的路：接下來的客人會走。暗的路：沒人走。岔路口貼著客人的頭像，誰走哪邊一眼就懂。
-   * 拖著攤位找位置時也會一起重算，所以看得到客人被香味引過來。 */
+   * 亮的路：接下來的妖怪會走。暗的路：沒人走。岔路口貼著妖怪的頭像，誰走哪邊一眼就懂。
+   * 拖著攤位找位置時也會一起重算，所以看得到妖怪被香味引過來。 */
   makeLanes() {
     const G = this.game, D = {}; this.lane = {}; this.dist = D; this.joins = {}; for (const id in G.edges) for (const n of G.edges[id].next) this.joins[n.id] = (this.joins[n.id] || 0) + 1; const walk = (e, d) => { if (D[e.id] !== undefined) return; D[e.id] = d; for (const n of e.next) walk(n, d + e.len); }; for (const e of G.spawns) walk(e, 0);
     for (const id in G.edges) { const e = G.edges[id], p = this.lane[id] = new Path2D(), pad = Math.round(.44 / (e.len / (e.n - 1))), i0 = G.spawns.includes(e) ? 0 : pad, i1 = e.next.length ? e.n - 1 - pad : e.n - 1; p.moveTo(e.xs[i0], e.ys[i0]); for (let i = i0 + 1; i <= i1; i++) p.lineTo(e.xs[i], e.ys[i]); }
@@ -285,7 +285,7 @@ class View {
     const want = a && a.k === 'build' ? a.type : !a && ui.look; if (!want) return null; const at = p && p.plot && !p.plot.stall && p.hover ? p.plot : ui.plot && !ui.plot.stall ? ui.plot : null; return at && { type: want, lv: 1, spec: -1, plot: at };
   }
   chev() { return this.sprite('chev', 30, 34, 15, 17, g => { g.lineJoin = g.lineCap = 'round'; for (const [c, w] of [['rgba(43,26,46,.85)', 10], ['#fff3c4', 5.4]]) { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.moveTo(-5, -9); g.lineTo(5, 0); g.lineTo(-5, 9); g.stroke(); } }); }
-  /* 客人的頭像牌，右下角是牠愛吃的口味 */
+  /* 妖怪的頭像牌，右下角是牠愛吃的口味 */
   token(type) {
     return this.sprite('tok:' + type, 52, 52, 26, 26, g => {
       const D = NM.FOES[type], k = Math.min(.62, 41 / TALL[type]); A.F(g, A.E(0, 3, 21, 21), 'rgba(20,14,34,.35)'); A.T(g, A.E(0, 0, 20, 20), D.boss ? '#ffd9a0' : '#fff8e6', D.boss ? '#e59a4a' : '#ecd5a4', { lw: 3 });
@@ -313,7 +313,7 @@ class View {
     const many = G.forks.length > 0 || G.spawns.length > 1, want = over ? 0 : G.phase === 'build' ? (many || G.wave === 0 ? .92 : 0) : this.openT < 2.6 ? .92 : many ? .34 : 0; this.flow += (want - this.flow) * Math.min(1, dt * 4 + (this.t < .1 ? 1 : 0)); if (this.flow < .02) return;
     const s = this.chev(), GAP = .8, o = this._o || (this._o = {}); for (const id in G.edges) { if (!(lit[id] > 0)) continue; const e = G.edges[id], a = this.flow * this.glow[id]; let d = ((this.fx ? t * .85 : 0) - this.dist[id]) % GAP; if (d < 0) d += GAP; const end = e.len - (e.next.length === 1 && this.joins[e.next[0].id] > 1 ? .42 : 0); for (; d < end; d += GAP) { NM.edgeAt(e, d, o); if (o.y > -.4 && o.y < 10.2 && o.x > -.4 && o.x < 8.4) this.blit(s, this.px(o.x), this.py(o.y - .03), 1, 1, Math.atan2(o.dy, o.dx), a); } } this.base();
   }
-  /* 角色上面：頭像牌、沒人走的牌子、開門時帶路的頭像 */
+  /* 角色上面：頭像牌、沒人走的牌子、開始時帶路的頭像 */
   drawSigns(dt, t) {
     const G = this.game, S = this.S, u = this.u, o = this._o || (this._o = {}), over = G.phase === 'won' || G.phase === 'lost'; this.base();
     for (const id in G.edges) { const v = 1 - (this.glow[id] ?? 1); if (v <= 0) continue; const e = G.edges[id]; NM.edgeAt(e, G.spawns.includes(e) ? e.len * .5 + .5 : e.len * .5, o); this.put(this.sign(), this.px(o.x), this.py(o.y - .16), .8 + .2 * v, v); }
@@ -325,7 +325,7 @@ class View {
   /* 點到的是不是沒人走的路 */
   darkAt(x, y) { let b = .5, hit = null; const E = this.game.edges; for (const id in E) { const e = E[id]; for (let i = 0; i < e.n; i += 3) { const d = Math.hypot(e.xs[i] - x, e.ys[i] - y); if (d < b) { b = d; hit = id; } } } return !!hit && !!this.ways && !(this.ways.lit[hit] > 0); }
   along(path, d, o) { for (const e of path) { if (d <= e.len || e === path[path.length - 1]) return NM.edgeAt(e, d, o); d -= e.len; } }
-  /* 開門那一刻，客人的頭像先從鬼門跑到供桌，走一遍等一下的路 */
+  /* 開始那一刻，妖怪的頭像先從鬼門跑到供桌，走一遍等一下的路 */
   leadOut() {
     const G = this.game, m = new Map(); this.runs = []; if (!this.fx) return;
     for (const { type, lanes } of G.crowd()) for (const l of lanes) { const path = [G.spawns[l]]; while (path[path.length - 1].next.length) path.push(G.route(path[path.length - 1], NM.FOES[type].picky ? null : NM.FOES[type].love || null)); const k = path.map(e => e.id).join(); if (!m.has(k)) m.set(k, { path, types: [], len: path.reduce((a, e) => a + e.len, 0), d: .6 }); const T = m.get(k).types; if (T.length < 3) T.push(type); }
@@ -370,7 +370,7 @@ class View {
     /* 口味與等級標示 */
     if (s.def.fl) this.put(this.icon(s.def.fl), x - S * .36, y - S * .06, this.u * .5);
     const g = this.g; if (s.lv > 1) { const n = s.lv < 4 ? s.lv : 1, w = S * .13; for (let i = 0; i < n; i++) { const sp = this.icon('star'); g.drawImage(sp.c, x + S * .12 + (i - (n - 1) / 2) * w - S * (s.lv < 4 ? .08 : .13), y - S * (s.lv < 4 ? .1 : .16), S * (s.lv < 4 ? .16 : .26), S * (s.lv < 4 ? .16 : .26)); } }
-    if (s.freeSpec) { const q = this.label('選招牌', Math.round(S * .2), SUN); this.put(q, x, y - S * 1.42 + Math.sin(t * 5) * 2); }
+    if (s.freeSpec) { const q = this.label('二選一', Math.round(S * .2), SUN); this.put(q, x, y - S * 1.42 + Math.sin(t * 5) * 2); }
     if (s.mv > 0) { const p = 1 - s.mv / 2.2, r = S * .2, cy = y - S * .5; g.lineWidth = S * .1; g.strokeStyle = 'rgba(43,26,46,.8)'; g.beginPath(); g.arc(x, cy, r, 0, TAU); g.stroke(); g.lineWidth = S * .06; g.strokeStyle = SUN; g.beginPath(); g.arc(x, cy, r, -Math.PI / 2, -Math.PI / 2 + p * TAU); g.stroke(); }
     if (s.stun > 0) this.stars(x, y - S * 1.02, t);
     if (s._dice && t - s._dice.t < .7) { const d = s._dice, q = t - d.t, n = d.d.length; d.d.forEach((v, i) => this.put(this.dieSprite(v), x + (i - (n - 1) / 2) * S * .24, y - S * (1.42 + .16 * Math.sin(Math.min(1, q / .25) * Math.PI)), this.u * .62, clamp((.7 - q) / .2, 0, 1))); }

@@ -18,7 +18,11 @@ function drawArt(cv) {
   else if (kind === 'hero' || kind === 'bust') A.H[id](g, +p || 0); else if (kind === 'icon') A.I[id](g, p === '1'); else if (kind === 'food') A.FOOD[id](g); else if (kind === 'shot') A.SHOT[id](g);
 }
 function silhouette(g, fn, cv) { fn(); g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = '#b39f92'; g.fillRect(0, 0, cv.width, cv.height); g.restore(); }
-NM.paintArt = el => el.querySelectorAll('canvas[data-art]').forEach(drawArt);
+/* 窄的格子用：一個子句當一塊，放不下才在塊裡面換行，標點不會跑到行首 */
+NM.cl = s => s.match(/[^，。：！]+[，。：！]?/g).map(x => `<span class="cl">${x}</span>`).join('');
+/* 數字前後的空格改成不會斷行的，「4 格」才不會被拆成兩行 */
+function glue(el) { const w = document.createTreeWalker(el, 4); for (let t; (t = w.nextNode());) if (/\d/.test(t.data)) t.data = t.data.replace(/([\u4e00-\u9fff]) (?=[\d+−×])/g, '$1\u00a0').replace(/([\d%]) (?=[\u4e00-\u9fff])/g, '$1\u00a0'); }
+NM.paintArt = el => { el.querySelectorAll('canvas[data-art]').forEach(drawArt); glue(el); };
 NM.art = (key, w, h = w, cls = '') => `<canvas class="ar ${cls}" data-art="${key}" data-w="${w}" data-h="${h}" style="width:${w}px;height:${h}px" aria-hidden="true"></canvas>`;
 
 /* ───────── 標題字 ───────── */
@@ -50,7 +54,7 @@ class Poster {
     /* 燈籠串 */
     const n = Math.max(5, Math.round(W / (86 * u)) | 1), y0 = this.ty + this.z * .86; g.strokeStyle = INK; g.lineWidth = 2.4 * u; g.beginPath(); g.moveTo(-20, y0); for (let i = 1; i <= n; i++) { const a = (i - 1) / n * (W + 40) - 20, b = i / n * (W + 40) - 20; g.quadraticCurveTo((a + b) / 2, y0 + 17 * u, b, y0); } g.stroke();
     this.lanterns = []; for (let i = 0; i < n; i++) this.lanterns.push([(i + .5) / n * (W + 40) - 20, y0 + 8 * u, i]);
-    /* 街屋、地面、攤車 */
+    /* 街屋、地面、攤位 */
     const houses = ['shop', 'tea', 'shop', 'hut', 'shop', 'tea']; for (let s = -1; s <= 1; s += 2) for (let i = 0; i * 140 * u < W / 2; i++) { const x = W / 2 + s * (158 + i * 134) * u; put(q => A.D[houses[(i * 2 + (s > 0 ? 1 : 0)) % 6]](q, (i + (s > 0 ? 1 : 2)) % 3), x, G + 8 * u, 2.05 * u); }
     g.fillStyle = '#1c5b4e'; g.fillRect(0, G + 4 * u, W, F - G); g.fillStyle = '#2f8f7a'; g.fillRect(0, G + 8 * u, W, F - G); g.fillStyle = '#c4955c'; g.fillRect(0, G + 38 * u, W, F - G); g.fillStyle = '#ecce9d'; g.fillRect(0, G + 42 * u, W, F - G); g.strokeStyle = 'rgba(140,84,40,.32)'; g.lineWidth = 1.6 * u; g.beginPath(); for (let y = G + 56 * u, k = 0; y < F + 20; y += 14 * u, k++) { g.moveTo(0, y); g.lineTo(W, y); for (let x = (k & 1) * 17 * u; x < W; x += 34 * u) { g.moveTo(x, y); g.lineTo(x, y + 14 * u); } } g.stroke();
     const types = ['boba', 'cutlet', 'ice', 'sausage', 'tanghulu', 'hotpot', 'soda', 'stinky']; this.stalls = []; for (let i = 0; i < 8; i++) { const s = i & 1 ? 1 : -1, x = W / 2 + s * (116 + (i >> 1) * 122) * u; if (x < -50 * u || x > W + 50 * u) continue; this.stalls.push([x, G + 34 * u - 100 * u, types[i]]); g.fillStyle = 'rgba(255,214,130,.30)'; g.beginPath(); g.ellipse(x, G + 38 * u, 74 * u, 20 * u, 0, 0, TAU); g.fill(); put(q => A.stall(q, types[i], 3 + (i < 2 ? 1 : 0), i < 2 ? 0 : -1, 'classic'), x, G + 38 * u, 1.36 * u); }

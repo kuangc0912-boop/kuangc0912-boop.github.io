@@ -37,7 +37,14 @@ canvas { display: block; }
 .btn.big { min-height: 62px; font-size: 25px; border-radius: 18px; }
 .btn.sm { min-height: 44px; font-size: 16px; padding: 4px 12px; border-width: 2.5px; border-radius: 12px; box-shadow: 0 3px 0 var(--ink); }
 .btn.wide { width: 100%; }
+/* 中文句子只在標點後面換行，不把詞切成兩半；放不下才硬切 */
+.cl { display: inline-block; word-break: normal; }
+#app { word-break: keep-all; overflow-wrap: break-word; overflow-wrap: anywhere; }
 .btn small { font-weight: 400; }
+.two > .btn > span > small { display: block; font-size: 13px; line-height: 1.2; }
+.use { color: #57434f; font-size: .94em; }
+#ghow { min-height: 4.45em; }
+.num { display: grid; place-items: center; flex: none; width: 34px; height: 34px; margin: 0 6px; border: 2.5px solid var(--ink); border-radius: 50%; background: var(--sun); font-size: 19px; line-height: 1; }
 .ib { display: grid; place-items: center; min-width: 44px; height: 44px; padding: 0 6px; border: 2.5px solid var(--ink); border-radius: 12px; background: var(--paper); font-size: 18px; font-weight: 700; box-shadow: 0 2px 0 var(--ink); }
 .ib:active { transform: translateY(2px); box-shadow: none; }
 .ib svg { width: 22px; height: 22px; display: block; }
@@ -132,6 +139,7 @@ svg.i { fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round
 .pk .co { display: inline-flex; align-items: center; gap: 2px; margin-left: auto; font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .pk .co.no { color: #a01f14; }
 .pk p { font-size: 14.5px; line-height: 1.32; }
+.pk p.use { font-size: 13px; }
 .pk .gs { display: flex; flex-wrap: wrap; align-items: center; gap: 0 10px; margin-top: 1px; font-size: 13px; line-height: 17px; color: #57434f; }
 .gg { display: inline-flex; align-items: center; gap: 1.5px; white-space: nowrap; }
 .gg i { font-style: normal; margin-right: 2px; }
@@ -168,6 +176,8 @@ svg.i { fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round
 .ins .tx > .ar, .btn .ar, .newfoe .ar, .guest .ar, .note .ar, .item .tx .ar { display: inline-block; vertical-align: -4px; }
 .ins .st { font-size: 13px; line-height: 1.3; color: #57434f; }
 .ins .st.how { margin-top: 1px; color: var(--ink); font-size: 14px; }
+#insSt { display: flex; flex-wrap: wrap; gap: 0 10px; max-height: 1.3em; overflow: hidden; white-space: nowrap; } /* 手機放不下的數字就不顯示 */
+.wide #insSt { max-height: none; }
 .ins .st em { font-style: normal; color: var(--jade2); font-weight: 700; }
 .ins-b { display: flex; gap: 6px; margin-top: 3px; }
 .ins-b .btn { flex: 1; min-width: 0; padding: 2px 5px; font-size: 15px; white-space: nowrap; }
@@ -284,6 +294,7 @@ svg.i { fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round
 .guide h2 { margin-top: 10px; font-size: 23px; }
 .gtx { display: grid; align-content: start; gap: 8px; min-height: 118px; margin-top: 6px; font-size: 16.5px; line-height: 1.5; }
 .gtx p { text-wrap: pretty; }
+.gtx .ways { margin: 0; padding-left: 22px; font-size: inherit; line-height: 1.42; }
 .gtx p b { color: var(--red2); }
 .tl3 small, .box .how { text-wrap: balance; }
 .gtx .tabs { margin: 0; }
@@ -301,6 +312,7 @@ svg.i { fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round
 .tools3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; }
 .tl3 { display: grid; justify-items: center; padding: 4px 4px 6px; border-radius: 12px; background: #f3dfbd; text-align: center; line-height: 1.25; }
 .box .how { margin-top: 7px; text-align: center; font-size: 17px; }
+.box p.use { margin-top: 1px; text-align: center; font-size: 15px; }
 .box .gs { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 14px; margin-top: 6px; font-size: 14px; }
 .box .gs u { width: 9px; height: 11px; }
 .row2 { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; min-height: 30px; }

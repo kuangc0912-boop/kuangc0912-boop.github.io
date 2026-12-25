@@ -58,7 +58,7 @@ function buildGraph(stage) {
 }
 NM.buildGraph = buildGraph; NM.edgeAt = edgeAt; NM.RNG = RNG;
 
-/* 波次字串： "gho8/.5 &mky5:b" = 8 隻小餓鬼間隔 .5 秒，同時從第二個門出 5 隻燈猴 */
+/* 波次字串： "gho8/.5 &mky5:b" = 8 隻小妖怪間隔 .5 秒，同時從第二個門出 5 隻燈猴 */
 function parseWave(str, lanes) {
   const out = []; let cur = 0, prev = 0;
   for (const tok of str.trim().split(/\s+/)) {
@@ -152,7 +152,7 @@ class Game {
     return this.nextWaves[n] = s ? parseWave(s, this.stage.spawns) : null;
   }
   wavePreview(n) { const w = this.waveSpec(n); if (!w) return []; const m = {}; for (const u of w) m[u.type] = (m[u.type] || 0) + 1; return Object.entries(m).map(([type, count]) => ({ type, count })); }
-  /* 頭目的胃口：故事關卡用每關自己的倍率，無盡模式跟著波數長 */
+  /* 頭目的食量：故事關卡用每關自己的倍率，無盡模式跟著波數長 */
   bossScale(n) { return this.endless ? this.hpScale(n) * .5 : this.foeHp / this.stage.hp * (this.stage.boss || 1); }
   hpScale(n) {
     const base = 1 + (this.stage.slope || .12) * (n - 1);
@@ -206,15 +206,15 @@ class Game {
   }
 
   /* ───────── 路線預告（只看不改）─────────
-   * 畫面用這幾個函式告訴玩家：接下來的客人各走哪條路、這一攤擺下去會把誰引過來。 */
-  /* 該看哪一波：開門前看下一波，營業中看這一波 */
+   * 畫面用這幾個函式告訴玩家：接下來的妖怪各走哪條路、這一攤擺下去會把誰引過來。 */
+  /* 該看哪一波：開始前看下一波，進行中看這一波 */
   get due() { return this.phase === 'wave' ? this.wave : Math.min(this.wave + 1, this.total); }
-  /* 第 a 到 b 波有哪些客人：從哪個門進來、胃口總共多大 */
+  /* 第 a 到 b 波有哪些妖怪：從哪個門進來、食量總共多大 */
   crowd(a = this.due, b = a) {
     const m = {}; for (let n = a; n <= b; n++) for (const u of this.waveSpec(n) || []) { const q = m[u.type] || (m[u.type] = { type: u.type, lanes: [], hp: 0 }); if (!q.lanes.includes(u.lane)) q.lanes.push(u.lane); q.hp += FOES[u.type].hp; }
     return Object.values(m);
   }
-  /* lit[路] = 走這條路的客人占多少（0～1）；at[岔路][路] = 走這邊的有誰，maybe 是口味一直變、兩邊都可能 */
+  /* lit[路] = 走這條路的妖怪占多少（0～1）；at[岔路][路] = 走這邊的有誰，maybe 是口味一直變、兩邊都可能 */
   ways(crowd = this.crowd(), L = this.stalls) {
     const lit = {}, at = {}; let all = 0;
     for (const { type, lanes, hp } of crowd) {
@@ -233,7 +233,7 @@ class Game {
     const d = STALLS[type], sp = o.spec >= 0 ? d.spec[o.spec] : null, g = { def: d, lv: o.lv || 1, mv: 0, x: plot.x, y: plot.y, st: { lure: sp && sp.lure || (d.lure ? d.lure[Math.min(o.lv || 1, 3) - 1] : 0) } };
     this.coverOf(g); return [...this.stalls.filter(s => s !== o.self), g];
   }
-  /* 這一攤擺下去，哪種口味的客人會改走別條路；more 是多走幾格（負的是變近） */
+  /* 這一攤擺下去，哪種口味的妖怪會改走別條路；more 是多走幾格（負的是變近） */
   sway(type, plot, o = {}) {
     if (!this.forks.length) return []; const d = STALLS[type], L = this.trial(type, plot, o), out = [];
     for (const e of this.forks) for (const fl of d.kind === 'support' ? [null, 'sweet', 'salty', 'spicy', 'icy'] : [d.fl]) { const a = this.route(e, fl), b = this.route(e, fl, L); if (a !== b) out.push({ at: e, fl, from: a, to: b, more: b.len + b.rem - a.len - a.rem }); }
@@ -285,10 +285,10 @@ class Game {
     s.invest += invest; if (s.lv < 3) s.lv++; else s.freeSpec = true;
     this.recalc(); this.emit('merge', { s });
   }
-  /* 打算擺在某一格時給玩家看的評估：顧得到幾格路、跟誰配得成反應、旁邊有沒有叫賣攤。只讀不改。 */
+  /* 打算擺在某一格時給玩家看的評估：餵得到幾格路、跟誰配得成反應、旁邊有沒有叫賣攤。只讀不改。 */
   scout(type, plot, o = {}) {
     const d = STALLS[type], sp = o.spec >= 0 ? d.spec[o.spec] : null, R = (sp ? sp.range : d.range[Math.min(o.lv || 1, 3) - 1]) * (1 + this.mod.range), me = o.self || null, sup = d.kind === 'support';
-    /* 有岔路的地圖：只算接下來幾波真的有人走的路，而且要算進這一攤引來的客人 */
+    /* 有岔路的地圖：只算接下來幾波真的有人走的路，而且要算進這一攤引來的妖怪 */
     const soon = this.forks.length ? this.crowd(this.due, Math.min(this.total, this.due + 3)) : null, now = soon && this.ways(soon).lit, then = soon && this.ways(soon, this.trial(type, plot, o)).lit;
     const pts = []; for (const id in this.edges) { const e = this.edges[id]; for (let i = 0; i < e.n; i += 3) if (e.xs[i] > 0 && e.xs[i] < 8 && e.ys[i] > 0 && e.ys[i] < 10) pts.push([e.xs[i], e.ys[i], id]); }
     const road = (p, W) => { const q = { v: 0, n: 0, all: 0 }; for (const [x, y, id] of pts) if (hyp(x - p.x, y - p.y) <= R) { const w = W ? W[id] || 0 : 1; q.v += w * 3 * STEP; q.all += 3 * STEP; if (w > 0) q.n += 3 * STEP; } return q; };
