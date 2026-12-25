@@ -37,90 +37,106 @@ const SECRETS = {
   'cutlet+hotpot':   { name: '脆皮麻辣',   desc: '雞排丟進麻辣鍋，三秒撈起來。' },
 };
 
+/* 三樣救急工具：按鈕上的字和說明 */
+const TOOLS = {
+  crack: { name: '鞭炮', how: '點人最多的地方，一圈妖怪都炸暈。' },
+  extra: { name: '加菜', how: '點一台攤車，6 秒內出手快 2.4 倍。' },
+};
+
 /* ───────── 攤位 ─────────
+ * short 是卡片上的短名；role 用兩三個字講效果；how 用一句白話說明；desc 是圖鑑裡的介紹
  * cost: [蓋, 升2, 升3, 升4(招牌菜)]；陣列數值依等級 1/2/3
  */
 const STALLS = {
   boba: {
-    name: '珍奶攤', sign: '茶', fl: 'sweet', kind: 'shot', vendor: '藍鵲',
+    name: '珍奶攤', short: '珍奶', sign: '茶', fl: 'sweet', kind: 'shot', vendor: '藍鵲',
     cost: [60, 55, 95, 210], dmg: [7, 13, 23], rate: [1.7, 1.85, 2.05], range: [2.3, 2.45, 2.6],
-    desc: '連發珍珠，專治嘴饞。', role: '快速單體',
+    desc: '連發珍珠，專治嘴饞。', role: '連發',
+    how: '珍珠連發，出手最快，一次餵一位。',
     spec: [
       { name: '波霸重砲', desc: '每第 4 顆是巨大波霸：4 倍飽足、濺射並打暈。', dmg: 38, rate: 2.1, range: 2.8 },
       { name: '全糖手搖', desc: '超高速連發；每餵飽一隻，手速再快 6%（最多 +60%）。', dmg: 17, rate: 5.2, range: 2.7 },
     ],
   },
   cutlet: {
-    name: '雞排攤', sign: '雞', fl: 'salty', kind: 'boom', vendor: '土狗',
+    name: '雞排攤', short: '雞排', sign: '雞', fl: 'salty', kind: 'boom', vendor: '土狗',
     cost: [90, 80, 140, 300], dmg: [19, 35, 62], rate: [0.75, 0.8, 0.85], range: [2.2, 2.35, 2.5],
-    desc: '比臉大的雞排飛出去，還會飛回來。', role: '直線穿透',
+    desc: '比臉大的雞排飛出去，還會飛回來。', role: '穿透',
+    how: '飛出去又飛回來，整排客人都吃到。',
     spec: [
       { name: '比臉還大', desc: '超巨大雞排，來回都是全額飽足，還會把妖怪往回推。', dmg: 128, rate: 0.85, range: 2.8 },
       { name: '雞排三兄弟', desc: '一次丟出三片，扇形掃過整條街。', dmg: 66, rate: 0.9, range: 2.6 },
     ],
   },
   ice: {
-    name: '剉冰攤', sign: '冰', fl: 'icy', kind: 'splash', vendor: '琵鷺',
+    name: '剉冰攤', short: '剉冰', sign: '冰', fl: 'icy', kind: 'splash', vendor: '琵鷺',
     cost: [75, 70, 120, 260], dmg: [7, 13, 22], rate: [0.8, 0.85, 0.9], range: [2.0, 2.15, 2.3],
     splash: [0.9, 1.0, 1.1], slow: [0.35, 0.42, 0.5], slowDur: 1.6,
-    desc: '一碗下去，走路都慢了。', role: '範圍減速',
+    desc: '一碗下去，走路都慢了。', role: '減速',
+    how: '一碗砸下去，附近的客人全部變慢。',
     spec: [
       { name: '芒果冰山', desc: '每第 4 碗是整座冰山，把範圍內的妖怪凍住。', dmg: 46, rate: 0.95, range: 2.5, splash: 1.3, slow: 0.5 },
       { name: '暴雪綿綿冰', desc: '改成不停下雪：範圍內全部減速 50%，持續吃冰。', dmg: 46, rate: 1, range: 2.2, slow: 0.5, kind: 'aura' },
     ],
   },
   stinky: {
-    name: '臭豆腐攤', sign: '臭', fl: 'spicy', kind: 'aura', vendor: '穿山甲',
+    name: '臭豆腐攤', short: '臭豆腐', sign: '臭', fl: 'spicy', kind: 'aura', vendor: '穿山甲',
     cost: [95, 85, 150, 320], dmg: [9, 17, 30], rate: [1, 1, 1], range: [1.5, 1.6, 1.7], vuln: [0.12, 0.16, 0.2],
-    desc: '方圓百里都聞得到。聞到的妖怪胃口大開，吃什麼都更有感。', role: '光環增傷',
+    desc: '方圓百里都聞得到。聞到的妖怪胃口大開，吃什麼都更有感。', role: '開胃',
+    how: '聞到香味的客人，吃什麼都更飽。',
     spec: [
       { name: '深坑老滷', desc: '臭味擴散到更遠，聞到的妖怪多吃 38%。', dmg: 42, rate: 1, range: 2.3, vuln: 0.38 },
       { name: '臭氣連環爆', desc: '在臭味裡吃飽的妖怪會打一個大臭嗝，炸到周圍。', dmg: 52, rate: 1, range: 1.85, vuln: 0.22 },
     ],
   },
   sausage: {
-    name: '烤香腸攤', sign: '腸', fl: 'salty', kind: 'shot', vendor: '白鼻心',
+    name: '烤香腸攤', short: '香腸', sign: '腸', fl: 'salty', kind: 'shot', vendor: '白鼻心',
     cost: [80, 75, 130, 280], dmg: [14, 26, 46], rate: [1.05, 1.1, 1.15], range: [2.2, 2.3, 2.45],
     desc: '每一口都跟老闆擲骰子，擲到六就是 4 倍。', role: '拚手氣',
+    how: '每次先擲骰子，擲到六就是 4 倍。',
     spec: [
       { name: '十八啦賭王', desc: '一次擲三顆：對子 3 倍，豹子 18 倍！', dmg: 74, rate: 1.25, range: 2.6 },
       { name: '大腸包小腸', desc: '改丟大腸包小腸，落地濺射，餵飽時多賺 2 元。', dmg: 62, rate: 1.15, range: 2.6, splash: 0.85 },
     ],
   },
   tanghulu: {
-    name: '糖葫蘆攤', sign: '糖', fl: 'sweet', kind: 'skewer', vendor: '獼猴',
+    name: '糖葫蘆攤', short: '糖葫蘆', sign: '糖', fl: 'sweet', kind: 'skewer', vendor: '獼猴',
     cost: [110, 100, 170, 360], dmg: [54, 100, 178], rate: [0.42, 0.45, 0.48], range: [3.7, 4.0, 4.3], pierce: [2, 3, 4],
-    desc: '一支插到底，射程最遠，隱形的妖怪也躲不掉。', role: '遠程穿透',
+    desc: '一支插到底，射程最遠，隱形的妖怪也躲不掉。', role: '射最遠',
+    how: '射得最遠，隱形的客人也看得到。',
     spec: [
       { name: '糖霜長槍', desc: '貫穿整條街，對頭目多 60%。', dmg: 420, rate: 0.5, range: 5.2, pierce: 99 },
       { name: '水果連珠', desc: '改成連射；連續命中同一隻，每次多 10%（最多 +100%）。', dmg: 82, rate: 1.45, range: 4.3, pierce: 2 },
     ],
   },
   hotpot: {
-    name: '麻辣鍋攤', sign: '辣', fl: 'spicy', kind: 'lob', vendor: '梅花鹿',
+    name: '麻辣鍋攤', short: '麻辣鍋', sign: '辣', fl: 'spicy', kind: 'lob', vendor: '梅花鹿',
     cost: [130, 115, 195, 400], dmg: [28, 52, 92], rate: [0.5, 0.52, 0.55], range: [3.2, 3.4, 3.6], splash: [0.85, 0.95, 1.05],
     burn: [8, 15, 26], burnDur: 3,
-    desc: '遠遠潑一鍋過去，後勁還會燒 3 秒。', role: '遠程範圍',
+    desc: '遠遠潑一鍋過去，後勁還會燒 3 秒。', role: '燒一片',
+    how: '遠遠潑一鍋，整群吃到，再燒 3 秒。',
     spec: [
       { name: '地獄赤湯', desc: '在地上留下一灘滾燙辣湯 4 秒，後勁 2 倍。', dmg: 150, rate: 0.55, range: 3.8, splash: 1.2, burn: 62 },
       { name: '流星火鍋', desc: '一次潑出 4 小鍋，隨機砸在人最多的地方。', dmg: 88, rate: 0.62, range: 3.8, splash: 0.85, burn: 30 },
     ],
   },
   soda: {
-    name: '彈珠汽水攤', sign: '涼', fl: 'icy', kind: 'chain', vendor: '水獺',
+    name: '彈珠汽水攤', short: '汽水', sign: '涼', fl: 'icy', kind: 'chain', vendor: '水獺',
     cost: [100, 90, 155, 330], dmg: [17, 31, 55], rate: [0.9, 0.95, 1], range: [2.4, 2.55, 2.7], bounce: [3, 4, 5],
     slow: [0.15, 0.18, 0.22], slowDur: 1,
-    desc: '彈珠在妖怪之間彈來彈去，人越多越划算。', role: '連鎖彈跳',
+    desc: '彈珠在妖怪之間彈來彈去，人越多越划算。', role: '彈跳',
+    how: '在客人之間彈來彈去，越擠越划算。',
     spec: [
       { name: '停不了彈珠台', desc: '最多彈 12 次，力道不會衰減。', dmg: 62, rate: 1.05, range: 2.9, bounce: 12 },
       { name: '搖一搖爆噴', desc: '每次彈跳都噴出汽水濺射，15% 機率凍住。', dmg: 50, rate: 1.05, range: 2.8, bounce: 5 },
     ],
   },
   hawker: {
-    name: '叫賣攤', sign: '賣', fl: null, kind: 'support', vendor: '五色鳥',
+    name: '叫賣攤', short: '叫賣', sign: '賣', fl: null, kind: 'support', vendor: '五色鳥',
     cost: [100, 110, 190, 350], dmg: [0, 0, 0], rate: [1, 1, 1], range: [1.6, 1.8, 2.0],
     haste: [0.14, 0.2, 0.28], tip: [0.1, 0.15, 0.22], lure: [2, 3, 5],
-    desc: '來來來！旁邊攤位手腳變快，客人也比較捨得花錢，還會把人潮拉過來。', role: '支援光環',
+    desc: '來來來！旁邊攤位手腳變快，客人也比較捨得花錢，還會把人潮拉過來。', role: '幫加速',
+    how: '讓旁邊的攤位變快，客人也多付錢。',
     spec: [
       { name: '買一送一', desc: '範圍內的攤位有 22% 機率一次出兩份。', haste: 0.3, tip: 0.25, range: 2.2, lure: 6, twin: 0.22 },
       { name: '清倉大拍賣', desc: '範圍內的攤位再多 30% 飽足，客人多付 45%。', haste: 0.3, tip: 0.45, range: 2.2, lure: 6, boost: 0.3 },
@@ -168,13 +184,13 @@ const FOE_ORDER = ['gho', 'mky', 'ppr', 'fat', 'wtr', 'jsh', 'hat', 'fsh', 'pky'
 
 /* ───────── 英雄 ───────── */
 const HEROES = {
-  ama: { name: '阿嬤', title: '有一種餓，叫阿嬤覺得你餓', dmg: 46, rate: 0.95, range: 2.0, spd: 2.2, skillCd: 38,
+  ama: { name: '阿嬤', act: '塞飯', title: '有一種餓，叫阿嬤覺得你餓', dmg: 46, rate: 0.95, range: 2.0, spd: 2.2, skillCd: 38,
     skill: '再吃一碗', skillDesc: '身邊一大圈的妖怪全部被塞一碗飯，大量飽足並撐到走不動 2.2 秒。',
     passive: '嘮叨：身邊的妖怪被抓著問東問西，走路慢 14%。', unlock: 0 },
-  cat: { name: '石虎外送員', title: '準時送達，風雨無阻', dmg: 28, rate: 1.9, range: 2.4, spd: 4.2, skillCd: 34,
+  cat: { name: '石虎外送員', act: '外送', title: '準時送達，風雨無阻', dmg: 28, rate: 1.9, range: 2.4, spd: 4.2, skillCd: 34,
     skill: '極速外送', skillDesc: '騎車從供桌一路逆向衝到鬼門，沿路全部餵一輪並撞退。',
     passive: '抄捷徑：移動速度最快，剛移動完 3 秒出手快 40%。', unlock: 9 },
-  bear: { name: '黑熊總鋪師', title: '辦桌三十年，沒有餓著回家的客人', dmg: 62, rate: 0.75, range: 1.5, spd: 1.9, skillCd: 42,
+  bear: { name: '黑熊總鋪師', act: '辦桌', title: '辦桌三十年，沒有餓著回家的客人', dmg: 62, rate: 0.75, range: 1.5, spd: 1.9, skillCd: 42,
     skill: '辦桌開席', skillDesc: '在原地擺一張大圓桌 6 秒，經過的妖怪都會坐下來吃，走不掉。',
     passive: '請坐請坐：第一次經過他身邊的妖怪會停下來 1.3 秒。', unlock: 18 },
 };
@@ -350,7 +366,7 @@ const PASS = { per: 60, tiers: [
   { free: 60 }, { free: 70, pro: 140 }, { free: 70 }, { free: 80, pro: 160 }, { free: 150, pro: 'gold' },
 ] };
 
-Object.assign(NM, { FLAVORS, REACTIONS, SECRETS, STALLS, STALL_ORDER, FOES, FOE_ORDER, HEROES, HERO_ORDER, CARDS, PERKS, SPICE,
+Object.assign(NM, { FLAVORS, REACTIONS, SECRETS, TOOLS, STALLS, STALL_ORDER, FOES, FOE_ORDER, HEROES, HERO_ORDER, CARDS, PERKS, SPICE,
   WORLDS, STAGES, ENDLESS, DAILY_MODS, SKINS, PASS, COLS: 8, ROWS: 10 });
 NM.stageById = id => id === 'endless' ? ENDLESS : STAGES.find(s => s.id === id);
 })(typeof window !== 'undefined' ? window : globalThis);

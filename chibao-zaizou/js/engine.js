@@ -111,6 +111,7 @@ class Game {
     this.edges = buildGraph(this.stage);
     this.spawns = this.stage.spawns.map(k => this.edges[k]);
     this.goal = this.findGoal();
+    this.forks = Object.values(this.edges).filter(e => e.next.length > 1);
     this.plots = []; this.plotAt = {};
     this.stage.map.forEach((row, r) => { for (let c = 0; c < row.length; c++) if (row[c] === 'o') { const p = { c, r, x: c + .5, y: r + .5, stall: null }; this.plots.push(p); this.plotAt[c + ',' + r] = p; } });
     this.mod = { ...BASE_MODS };
@@ -189,19 +190,54 @@ class Game {
   }
 
   /* ───────── 香味引路 ───────── */
-  lure(edge, fl) {
+  lure(edge, fl, L = this.stalls) {
     let s = 0;
-    for (const st of this.stalls) {
+    for (const st of L) {
       if (st.mv > 0 || !st.cover[edge.id]) continue;
       if (st.def.kind === 'support') s += st.st.lure; else if (fl && st.def.fl === fl) s += st.lv;
     }
     return s;
   }
-  route(edge, fl) {
+  route(edge, fl, L = this.stalls) {
     if (edge.next.length < 2) return edge.next[0] || null;
-    let best = edge.next[0], bs = this.lure(best, fl);
-    for (let i = 1; i < edge.next.length; i++) { const v = this.lure(edge.next[i], fl); if (v > bs) { bs = v; best = edge.next[i]; } }
+    let best = edge.next[0], bs = this.lure(best, fl, L);
+    for (let i = 1; i < edge.next.length; i++) { const v = this.lure(edge.next[i], fl, L); if (v > bs) { bs = v; best = edge.next[i]; } }
     return best;
+  }
+
+  /* ───────── 路線預告（只看不改）─────────
+   * 畫面用這幾個函式告訴玩家：接下來的客人各走哪條路、這一攤擺下去會把誰引過來。 */
+  /* 該看哪一波：開門前看下一波，營業中看這一波 */
+  get due() { return this.phase === 'wave' ? this.wave : Math.min(this.wave + 1, this.total); }
+  /* 第 a 到 b 波有哪些客人：從哪個門進來、胃口總共多大 */
+  crowd(a = this.due, b = a) {
+    const m = {}; for (let n = a; n <= b; n++) for (const u of this.waveSpec(n) || []) { const q = m[u.type] || (m[u.type] = { type: u.type, lanes: [], hp: 0 }); if (!q.lanes.includes(u.lane)) q.lanes.push(u.lane); q.hp += FOES[u.type].hp; }
+    return Object.values(m);
+  }
+  /* lit[路] = 走這條路的客人占多少（0～1）；at[岔路][路] = 走這邊的有誰，maybe 是口味一直變、兩邊都可能 */
+  ways(crowd = this.crowd(), L = this.stalls) {
+    const lit = {}, at = {}; let all = 0;
+    for (const { type, lanes, hp } of crowd) {
+      const D = FOES[type], want = D.picky ? ['sweet', 'salty', 'spicy', 'icy'] : [D.love || null]; all += hp;
+      const go = (e, w) => {
+        lit[e.id] = (lit[e.id] || 0) + w; if (e.next.length < 2) { if (e.next[0]) go(e.next[0], w); return; }
+        const to = new Map(), A = at[e.id] || (at[e.id] = {}); for (const fl of want) { const n = this.route(e, fl, L); to.set(n, (to.get(n) || 0) + 1 / want.length); }
+        for (const [n, k] of to) { const q = A[n.id] || (A[n.id] = []); if (!q.some(x => x.type === type)) q.push({ type, maybe: to.size > 1 }); go(n, w * k); }
+      };
+      for (const l of lanes) go(this.spawns[l], hp / lanes.length);
+    }
+    for (const id in lit) lit[id] /= all || 1; return { lit, at };
+  }
+  /* 假裝把一攤擺在那一格，回傳擺好以後的攤位清單；self 是正在搬的那台，要從原位拿掉 */
+  trial(type, plot, o = {}) {
+    const d = STALLS[type], sp = o.spec >= 0 ? d.spec[o.spec] : null, g = { def: d, lv: o.lv || 1, mv: 0, x: plot.x, y: plot.y, st: { lure: sp && sp.lure || (d.lure ? d.lure[Math.min(o.lv || 1, 3) - 1] : 0) } };
+    this.coverOf(g); return [...this.stalls.filter(s => s !== o.self), g];
+  }
+  /* 這一攤擺下去，哪種口味的客人會改走別條路；more 是多走幾格（負的是變近） */
+  sway(type, plot, o = {}) {
+    if (!this.forks.length) return []; const d = STALLS[type], L = this.trial(type, plot, o), out = [];
+    for (const e of this.forks) for (const fl of d.kind === 'support' ? [null, 'sweet', 'salty', 'spicy', 'icy'] : [d.fl]) { const a = this.route(e, fl), b = this.route(e, fl, L); if (a !== b) out.push({ at: e, fl, from: a, to: b, more: b.len + b.rem - a.len - a.rem }); }
+    return out;
   }
   remain(f) { return f.edge.len - f.d + f.edge.rem; }
 
@@ -248,6 +284,19 @@ class Game {
   levelMerge(s, invest) {
     s.invest += invest; if (s.lv < 3) s.lv++; else s.freeSpec = true;
     this.recalc(); this.emit('merge', { s });
+  }
+  /* 打算擺在某一格時給玩家看的評估：顧得到幾格路、跟誰配得成反應、旁邊有沒有叫賣攤。只讀不改。 */
+  scout(type, plot, o = {}) {
+    const d = STALLS[type], sp = o.spec >= 0 ? d.spec[o.spec] : null, R = (sp ? sp.range : d.range[Math.min(o.lv || 1, 3) - 1]) * (1 + this.mod.range), me = o.self || null, sup = d.kind === 'support';
+    /* 有岔路的地圖：只算接下來幾波真的有人走的路，而且要算進這一攤引來的客人 */
+    const soon = this.forks.length ? this.crowd(this.due, Math.min(this.total, this.due + 3)) : null, now = soon && this.ways(soon).lit, then = soon && this.ways(soon, this.trial(type, plot, o)).lit;
+    const pts = []; for (const id in this.edges) { const e = this.edges[id]; for (let i = 0; i < e.n; i += 3) if (e.xs[i] > 0 && e.xs[i] < 8 && e.ys[i] > 0 && e.ys[i] < 10) pts.push([e.xs[i], e.ys[i], id]); }
+    const road = (p, W) => { const q = { v: 0, n: 0, all: 0 }; for (const [x, y, id] of pts) if (hyp(x - p.x, y - p.y) <= R) { const w = W ? W[id] || 0 : 1; q.v += w * 3 * STEP; q.all += 3 * STEP; if (w > 0) q.n += 3 * STEP; } return q; };
+    const near = p => this.stalls.filter(s => s !== me && s.plot !== p && s.def.kind !== 'support' && hyp(s.x - p.x, s.y - p.y) <= R + .05).length, val = (p, W) => sup ? near(p) : road(p, W).v;
+    const at = road(plot, then), v = sup ? near(plot) : at.v; let best = v; for (const p of this.plots) if (!p.stall || me && p === me.plot) best = Math.max(best, val(p, now)); const k = best > 0 ? v / best : 0, mates = [], live = then ? pts.filter(q => then[q[2]] > 0) : pts;
+    if (d.fl) for (const s of this.stalls) { if (s === me || s.plot === plot || !s.def.fl || s.def.fl === d.fl) continue; const r2 = s.st.range + .8, key = pairKey(d.fl, s.def.fl); if (live.some(([x, y]) => hyp(x - plot.x, y - plot.y) <= R && hyp(x - s.x, y - s.y) <= r2)) mates.push({ s, key, d: hyp(s.x - plot.x, s.y - plot.y) }); }
+    mates.sort((a, b) => a.d - b.d); const seen = {}, help = this.stalls.reduce((m, s) => s !== me && s.def.kind === 'support' && s.mv <= 0 && !sup && hyp(s.x - plot.x, s.y - plot.y) <= s.st.range + .05 ? Math.max(m, s.st.giveHaste) : m, 0);
+    return { range: R, v: sup ? v : at.n, best, near: sup ? v : 0, dead: !sup && at.n <= 0 && at.all > 0, grade: v <= 0 ? 0 : k >= .82 ? 3 : k >= .55 ? 2 : 1, mates: mates.filter(m => !seen[m.key] && (seen[m.key] = 1)).slice(0, 2), help };
   }
   /* 推車：空格=搬過去，同款同級=合併，其他=互換 */
   dropKind(s, c, r) {

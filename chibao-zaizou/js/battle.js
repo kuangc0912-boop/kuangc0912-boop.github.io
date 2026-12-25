@@ -3,7 +3,7 @@
  */
 (function (root) {
 'use strict';
-const NM = root.NM, { STALLS, FOES, HEROES, FLAVORS: FL } = NM, STEP = 1 / 60, art = NM.art;
+const NM = root.NM, { STALLS, FOES, HEROES, TOOLS, REACTIONS, FLAVORS: FL } = NM, STEP = 1 / 60, art = NM.art;
 const $ = id => document.getElementById(id);
 const MODE = { first: '最前面', love: '愛吃的', strong: '最餓的', near: '最近的' };
 const X = '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg>';
@@ -11,20 +11,31 @@ const money = n => `${art('icon:coin', 18)}${n}`;
 const fl = (f, z = 18, c = '') => art('icon:' + f, z, z, c);
 const tastes = D => D.picky ? '口味一直變，看泡泡' : [D.love ? `${fl(D.love, 20)}愛吃${FL[D.love].name}` : '什麼都吃', D.hate ? `${fl(D.hate, 20)}討厭${FL[D.hate].name}` : ''].filter(Boolean).join('　');
 NM.tastes = tastes;
+const PLAY = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12.5-7.5z" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>';
+/* 口味小牌、效果小牌 */
+const chip = f => f ? `<span class="chip f-${f}">${fl(f, 16)}${FL[f].name}</span>` : '', role = t => `<span class="chip do f-${STALLS[t].fl || 'none'}">${STALLS[t].role}</span>`;
+/* 三條小尺：不用看數字，也知道這一攤強在哪 */
+const rank = (v, a) => a.reduce((n, q) => n + (v >= q), 1);
+const gauge = (t, lv = 1, spec = -1) => {
+  const d = STALLS[t], sp = spec >= 0 ? d.spec[spec] : {}, i = Math.min(lv, 3) - 1, v = k => sp[k] !== undefined ? sp[k] : Array.isArray(d[k]) ? d[k][i] : d[k], bar = (n, k) => `<span class="gg" aria-label="${n} ${k}/5"><i>${n}</i>${[1, 2, 3, 4, 5].map(q => `<u${q <= k ? ' class="on"' : ''}></u>`).join('')}</span>`, far = bar('範圍', rank(v('range'), [1.7, 2.1, 2.8, 3.5]));
+  if (d.kind === 'support') return far + `<span class="gg"><i>手速 +${Math.round(v('haste') * 100)}%　收入 +${Math.round(v('tip') * 100)}%</i></span>`;
+  return bar('飽足', rank(v('dmg') + (v('burn') || 0) * (d.burnDur || 0), [8, 15, 25, 45])) + bar('手速', (sp.kind || d.kind) === 'aura' ? 5 : rank(v('rate'), [.45, .65, .95, 1.3])) + far;
+};
+Object.assign(NM, { chip, roleChip: role, gauge, PLAYICON: PLAY, HANDSVG: c => `<svg class="${c}" viewBox="0 0 46 46" aria-hidden="true"><path d="${NM.HANDPATH}" fill="#fff" stroke="#2b1a2e" stroke-width="3" stroke-linejoin="round"/></svg>` });
 
 class Battle {
   constructor(app) {
     this.app = app; this.snd = app.snd; this.view = new NM.View($('board')); this.ui = {}; this.acc = 0; this.game = null; this.paused = false; this.hv = {}; this.root = $('battle');
-    this.el = { hole: $('hole'), shelf: $('shelf'), slot: $('slot'), counter: $('counter'), start: $('bStart'), hero: $('bHero'), crack: $('bCrack'), extra: $('bExtra'), speed: $('bSpeed'), pause: $('bPause'), lives: $('hLives'), coins: $('hCoins'), wave: $('hWave'), boss: $('bossbar'), banner: $('banner'), tip: $('tip'), info: $('info'), newfoe: $('newfoe'), hand: $('hand') };
+    this.el = { hole: $('hole'), shelf: $('shelf'), slot: $('slot'), counter: $('counter'), start: $('bStart'), hero: $('bHero'), crack: $('bCrack'), extra: $('bExtra'), speed: $('bSpeed'), pause: $('bPause'), lives: $('hLives'), coins: $('hCoins'), wave: $('hWave'), boss: $('bossbar'), banner: $('banner'), tip: $('tip'), info: $('info'), newfoe: $('newfoe'), hand: $('hand'), peek: $('peek'), fly: $('fly'), ctrl: $('counter').querySelector('.ctrl'), spot: $('spot') };
     this.bind();
   }
   get save() { return NM.Save.d; }
 
   /* ───────── 開場 ───────── */
   begin(mode, opts, saved) {
-    this.mode = mode; const g = this.game = saved ? NM.Game.load(saved) : new NM.Game(opts); this.ui = {}; this.acc = 0; this.paused = false; this.over = false; this.hv = {}; this.slotKind = null; this.leaks = {}; this.revived = !!mode.revived; this.adRoll = false; this.banked = mode.banked | 0; this.foeQ = []; this.used = {}; this.boss = null; this.tut = null; this.newT = 0; this.clawWait = false; this.claw = null;
+    this.mode = mode; const g = this.game = saved ? NM.Game.load(saved) : new NM.Game(opts); this.ui = {}; this.acc = 0; this.paused = false; this.over = false; this.hv = {}; this.slotKind = null; this.leaks = {}; this.revived = !!mode.revived; this.adRoll = false; this.banked = mode.banked | 0; this.foeQ = []; this.used = {}; this.boss = null; this.tut = null; this.newT = 0; this.cg = 0; this.clawWait = false; this.claw = null; this.look = this.peekKey = this.over1 = null; this.low = false; this.went = null; this.wayDirty = true; this.leadK = '';
     this.speed = this.save.set.speed || 1; this.view.fx = this.app.fx(); this.view.skin = this.save.skin; this.view.labels.clear(); this.layout(); this.view.setGame(g); this.shelf(); this.slot(null); this.heroBtn(); NM.paintArt(this.root);
-    this.el.boss.hidden = this.el.newfoe.hidden = this.el.tip.hidden = true; this.finger(false); this.el.banner.innerHTML = ''; this.el.speed.textContent = this.speed + '×'; this.scene(); this.tutBegin(); if (g.offer) this.cards(); if (!saved) this.keep();
+    this.el.boss.hidden = this.el.newfoe.hidden = this.el.tip.hidden = true; this.finger(false); this.el.banner.innerHTML = ''; this.el.speed.textContent = this.speed + '×'; this.scene(); this.tutBegin(); if (g.offer) this.cards(); else if (g.forks.length && !this.save.tut.fork) this.app.forkInfo(this.forkN()); if (!saved) this.keep();
   }
   end() { this.bank(); this.game = null; this.snd.scene('menu', 0); }
   layout() {
@@ -38,14 +49,17 @@ class Battle {
 
   /* ───────── 每一格 ───────── */
   frame(dt) {
-    const g = this.game; if (!g) return; const stop = this.paused || this.app.modalOpen;
-    if (!stop) { this.acc += dt * this.speed; let n = 0; while (this.acc >= STEP && n++ < 14) { g.step(STEP); this.acc -= STEP; if (g.offer || g.phase === 'won' || g.phase === 'lost') { this.acc = 0; break; } } if (this.acc > .2) this.acc = 0; }
+    const g = this.game; if (!g) return; const stop = this.paused || this.app.modalOpen || this.app.turned;
+    if (!stop) { this.acc += dt * this.speed * this.slowmo(); let n = 0; while (this.acc >= STEP && n++ < 14) { g.step(STEP); this.acc -= STEP; if (g.offer || g.phase === 'won' || g.phase === 'lost') { this.acc = 0; break; } } if (this.acc > .2) this.acc = 0; }
     if (g.ev.length) { const ev = g.ev; g.ev = []; for (const e of ev) { try { this.handle(e); } catch (x) { if (!NM.err) console.error(NM.err = x); } } } /* 一個事件出錯，不能連累後面的輸贏判定 */
-    this.view.draw(stop && !this.over ? 0 : Math.min(dt * Math.max(1, this.speed * .75), .07), this.ui); if (!this.game) return; this.hud(dt); this.tutTick(dt);
+    if (this.wayDirty) { this.wayDirty = false; this.reroute(); }
+    this.view.draw(stop && !this.over ? 0 : Math.min(dt * Math.max(1, this.speed * .75), .07), this.ui); if (!this.game) return; this.hud(dt); this.peekTick(); this.tutTick(dt);
     if (!stop) { if (this.newT > 0 && (this.newT -= dt) <= 0) this.el.newfoe.hidden = true; if (this.newT <= 0 && this.foeQ.length && this.el.tip.hidden) this.nextFoe(); const S = this.save.set; if (S.auto && g.phase === 'build' && g.wave > 0 && g.clear && g.canStart() && g.idle > 2.2 && !this.ui.drag) this.start(); }
   }
+  /* 營業中挑位置時，時間放慢，才有空看說明 */
+  slowmo() { const u = this.ui; return this.game.phase === 'wave' && (u.drag && u.drag.on && u.drag.k !== 'spell' || u.arm && u.arm.k === 'build' && performance.now() - this.armAt < 5000) ? .35 : 1; }
   handle(e) {
-    const g = this.game, d = this.save; this.view.on(e); this.snd.on(e, g);
+    const g = this.game, d = this.save; this.view.on(e); this.snd.on(e, g); if (REWAY[e.t]) this.wayDirty = true;
     switch (e.t) {
       case 'spawn': if (e.boss) { this.boss = e.f; this.bossUp(e.f); this.scene(); } if (!d.known[e.f.type]) { d.known[e.f.type] = 1; NM.Save.soon(); if (!e.boss) { this.foeQ.push(e.f.type); } } break;
       case 'wave': this.banner(e.boss ? '頭目來了！' : g.wave === g.total ? '最後一波' : `第 ${e.n} 波`, e.boss ? this.bossLine(e.n) : '', e.boss); this.scene(); if (this.slotKind === 'claw') this.slot(null); break;
@@ -61,6 +75,23 @@ class Battle {
       case 'lost': this.over = true; this.lastRun = this.save.run; this.save.run = null; this.bank(); setTimeout(() => this.game === g && this.app.lost(this), 1100); break;
     }
   }
+  /* ───────── 岔路 ───────── */
+  forkN() { return Math.max(...this.game.forks.map(e => e.next.length)); }
+  /* 攤位一變，看看有沒有客人改走別條路；有的話，在那條路上講一聲 */
+  reroute() {
+    const g = this.game; if (!g.forks.length || g.stalls.some(s => s.mv > 0)) return; const at = g.ways().at, n = g.due, was = this.went, now = {}, by = {}; for (const f in at) for (const to in at[f]) for (const q of at[f][to]) if (!q.maybe) now[f + ':' + q.type] = to;
+    this.went = { n, now }; if (!was || was.n !== n) return; for (const k in now) if (was.now[k] && was.now[k] !== now[k]) (by[now[k]] = by[now[k]] || []).push(k);
+    for (const id in by) { const e = g.edges[id], p = NM.edgeAt(e, Math.min(e.len * .5, 2.4), {}), L = by[id].map(k => FOES[k.split(':')[1]].name); this.view.text(`${L.length > 2 ? L.length + ' 種客人' : L.join('、')}改走這邊！`, Math.max(2, Math.min(6, p.x)), p.y - .5, { size: .31, c: NM.Art.SUN, life: 2, pop: 1, up: .4 }); this.snd.play('star', 0); if (by[id].some(k => g.edges[k.split(':')[0]].next[0].id !== id)) this.used.lured = 1; }
+    if (Object.keys(by).length) this.info();
+  }
+  /* 挑一攤、一格，示範怎麼把下一波的客人引到遠路 */
+  lead() {
+    const g = this.game, key = [g.due, g.coins, g.stalls.length].join(); if (key === this.leadK) return this.leadV; this.leadK = key; let b = null;
+    for (const { type } of g.crowd()) { const f = FOES[type].love; if (f) for (const t of g.loadout) if (STALLS[t].fl === f && g.buildCost(t) <= g.coins) for (const p of g.plots) { const s = !p.stall && g.sway(t, p).find(q => q.more > 1.5); if (!s) continue; const v = g.scout(t, p).v; if (!b || v > b.v) b = { foe: type, stall: t, plot: p, v, more: s.more }; } }
+    return this.leadV = b;
+  }
+  /* 點到暗的路 */
+  roadCard() { const n = this.el.newfoe; n.innerHTML = `<span class="quad">${['sweet', 'salty', 'spicy', 'icy'].map(f => fl(f, 23)).join('')}</span><span><b>這條路現在沒人走</b><small>客人習慣走近路。在這條路旁邊擺牠愛吃的口味，牠就會繞過來。</small></span>`; n.hidden = false; n.style.animation = 'none'; void n.offsetWidth; n.style.animation = ''; NM.paintArt(n); this.newT = 6.5; }
   bossLine(n) { const w = this.game.waveSpec(n).find(u => FOES[u.type].boss); return w ? `${FOES[w.type].name}・${FOES[w.type].title}` : ''; }
   banner(t, s, boss) { this.el.banner.innerHTML = `<div class="${boss ? 'boss' : ''}">${t}${s ? `<small>${s}</small>` : ''}</div>`; }
   bossUp(f) { const D = f.def, b = this.el.boss; b.innerHTML = `${art('foe:' + f.type, 44)}<div class="tx"><div class="nm"><b>${D.name}</b><small>${D.love ? `愛吃${FL[D.love].name}` : ''}${D.hate ? `・討厭${FL[D.hate].name}` : ''}</small></div><i class="meter"><u></u></i></div>`; b.hidden = false; NM.paintArt(b); this.bossBar = b.querySelector('u'); }
@@ -69,18 +100,19 @@ class Battle {
 
   /* ───────── 上下面板 ───────── */
   shelf() {
-    const g = this.game, s = this.el.shelf; s.innerHTML = g.loadout.map((t, i) => { const d = STALLS[t]; return `<button class="card" data-type="${t}" aria-label="${d.name}，${g.buildCost(t)} 元，${d.role}" title="${d.name}：${d.desc}（按 ${i + 1}）">${art('food:' + t, 44)}<span class="nm">${d.name}</span><span class="ro">${d.role}</span>${d.fl ? fl(d.fl, 20, 'fl') : art('icon:star', 20, 20, 'fl')}<span class="pr">${money(g.buildCost(t))}</span></button>`; }).join('')
-      + (g.loadout.length > 2 ? `<button class="card claw" data-type="claw" aria-label="夾夾樂，隨機攤車" title="夾夾樂：花錢夾一台隨機攤車">${art('icon:claw', 44)}<span class="nm">夾夾樂</span><span class="ro">隨機攤車</span><span class="pr" id="clawPr"></span></button>` : '') + '<p class="hint-keys">數字鍵選攤位，空白鍵開門<br>U 升級・T 換目標・S 收攤<br>Q 技能・W 鞭炮・E 加菜・P 暫停</p>';
-    s.classList.toggle('few', g.loadout.length < 4); s.classList.toggle('many', g.loadout.length > 5); NM.paintArt(s); this.cardEls = [...s.querySelectorAll('.card')]; this.hv.coins = null;
+    const g = this.game, s = this.el.shelf, L = g.loadout, claw = L.length > 2, n = L.length + (claw ? 1 : 0), pic = (k, f) => `<span class="pic">${art(k, 44)}${f ? fl(f, 20, 'fl') : ''}</span>`;
+    s.innerHTML = L.map((t, i) => { const d = STALLS[t], c = g.buildCost(t); return `<button class="card f-${d.fl || 'none'}" data-type="${t}" aria-label="${d.name}，${c} 元，${d.role}。${d.how}" title="${d.how}（按 ${i + 1}）">${pic('food:' + t, d.fl)}<span class="nm">${d.short}</span><span class="ro">${d.role}</span><span class="hw">${d.how}</span><span class="pr">${money(c)}</span></button>`; }).join('')
+      + (claw ? `<button class="card claw" data-type="claw" aria-label="夾夾樂，花錢夾一台隨機攤車" title="夾夾樂：花錢夾一台隨機攤車">${pic('icon:claw')}<span class="nm">夾夾樂</span><span class="ro">隨機</span><span class="hw">夾一台隨機攤車</span><span class="pr" id="clawPr"></span></button>` : '') + '<p class="hint-keys">數字鍵選攤位，空白鍵開門<br>U 升級・T 換目標・S 收攤<br>Q 技能・W 鞭炮・E 加菜・P 暫停</p>';
+    s.classList.toggle('few', n < 4); s.classList.toggle('many', n > 5); NM.paintArt(s); this.cardEls = [...s.querySelectorAll('.card')]; this.hv.coins = null;
   }
-  heroBtn() { const g = this.game, b = this.el.hero; b.hidden = !g.hero; if (g.hero) { b.innerHTML = `${art('bust:' + g.hero.id, 50)}<span class="cd"></span><span class="n"></span><span class="lv">1 級</span>`; b.setAttribute('aria-label', `${g.hero.def.name}的技能：${g.hero.def.skill}`); b.title = `${g.hero.def.skill}：${g.hero.def.skillDesc}（Q）`; NM.paintArt(b); } this.hv.hlv = 0; }
+  heroBtn() { const g = this.game, b = this.el.hero; b.hidden = !g.hero; if (g.hero) { b.innerHTML = `${art('bust:' + g.hero.id, 46)}<span class="tl">${g.hero.def.act}</span><span class="cd"></span><span class="n"></span><span class="lv">1</span>`; b.setAttribute('aria-label', `${g.hero.def.name}的技能：${g.hero.def.skill}`); b.title = `${g.hero.def.skill}：${g.hero.def.skillDesc}（Q）`; NM.paintArt(b); } this.hv.hlv = 0; }
   hud(dt) {
     const g = this.game, h = this.hv, E = this.el, set = (k, v, fn) => { if (h[k] !== v) { const old = h[k]; h[k] = v; fn(v, old); } }, bump = el => { el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); };
     set('lives', g.lives, (v, o) => { E.lives.querySelector('b').textContent = v; E.lives.classList.toggle('low', v <= g.maxLives * .35); if (o !== undefined && o !== null) bump(E.lives); });
     set('coins', g.coins, (v, o) => { E.coins.querySelector('b').textContent = v; if (o && v > o + 9) bump(E.coins); for (const c of this.cardEls) { const t = c.dataset.type; c.classList.toggle('poor', v < (t === 'claw' ? g.clawCost() : g.buildCost(t))); } this.poorSlot(); });
     const cp = $('clawPr'); if (cp) set('claw', g.clawCost(), v => { cp.innerHTML = money(v); NM.paintArt(cp); h.coins = null; }); set('wave', g.wave, v => { E.wave.innerHTML = g.endless ? `第 <b>${v}</b> 波` : `<b>${v}</b>/${g.total}<i>波</i>`; });
     const tool = (el, k, cd, max) => { const p = Math.max(0, cd) / max; set(k, cd > 0 ? Math.ceil(cd) : 0, v => { el.querySelector('.n').textContent = v || ''; el.classList.toggle('ready', !v); }); set(k + 'p', Math.round(p * 100), v => el.querySelector('.cd').style.setProperty('--p', v + '%')); };
-    tool(E.crack, 'ck', g.spell.crack.cd, g.spell.crack.max * (1 - g.mod.crackCd)); tool(E.extra, 'ex', g.spell.extra.cd, g.spell.extra.max); if (g.hero) { tool(E.hero, 'hr', g.hero.skill, g.hero.def.skillCd * (1 - Math.min(.5, g.mod.skillCd))); set('hlv', g.hero.lv, v => { E.hero.querySelector('.lv').textContent = v + ' 級'; }); }
+    tool(E.crack, 'ck', g.spell.crack.cd, g.spell.crack.max * (1 - g.mod.crackCd)); tool(E.extra, 'ex', g.spell.extra.cd, g.spell.extra.max); if (g.hero) { tool(E.hero, 'hr', g.hero.skill, g.hero.def.skillCd * (1 - Math.min(.5, g.mod.skillCd))); set('hlv', g.hero.lv, v => { E.hero.querySelector('.lv').textContent = v; }); }
     if (this.boss && this.bossBar) set('boss', Math.round((1 - this.boss.hp / this.boss.max) * 200), v => { this.bossBar.style.width = v / 2 + '%'; });
     E.crack.classList.toggle('on', !!(this.ui.arm && this.ui.arm.k === 'crack')); E.extra.classList.toggle('on', !!(this.ui.arm && this.ui.arm.k === 'extra'));
     const last = g.wave >= g.total, busy = g.phase === 'won' || g.phase === 'lost' || g.phase === 'wave' && (g.queue.length > 0 || last), bonus = busy ? 0 : g.earlyBonus(), left = busy ? g.queue.length + g.foes.length : 0; set('start', [g.wave, g.phase, busy, bonus, left].join(), () => {
@@ -89,19 +121,47 @@ class Battle {
     });
     this.slotT = (this.slotT || 0) + dt; if (this.slotKind === 'stall' && (this.slotDirty || this.slotT > .5)) { this.slotT = 0; if (this.slotDirty) this.slot('stall'); else this.slotStats(); this.slotDirty = false; } if (this.slotKind === 'claw' && this.claw) { this.claw.draw(dt); if (this.clawWait && !this.claw.busy) { this.clawWait = false; if (g.hand) { this.snd.play('prize', g.hand.lv); this.slot('hand'); this.arm({ k: 'hand' }); } else this.slot(null); } }
   }
+  /* ───────── 攤位說明 ─────────
+   * 選了攤位：說明出現在攤台上（peek）。拖著它找位置：手會擋住下面，所以改浮在棋盤上緣（fly），還會評估那一格好不好。 */
+  peekTick() {
+    const g = this.game, u = this.ui, E = this.el, wide = this.app.wide, d = u.drag && u.drag.on && u.drag.k !== 'spell' ? u.drag : null, a = u.arm, p = u.ptr; let q = null, fly = false; u.look = a ? null : this.look;
+    if (d) { const s = d.k === 'move' ? d.s : d.k === 'hand' ? { ...g.hand, spec: -1 } : { type: d.type, lv: 1, spec: -1 }; q = { k: d.k, type: s.type, lv: s.lv, spec: s.spec, plot: d.plot, self: d.k === 'move' ? d.s : null, drag: 1 }; fly = !wide; }
+    else if (a && a.k === 'build') { const at = p && p.plot && !p.plot.stall && p.hover && (!p.touch || performance.now() - p.t0 > 160) ? p.plot : null; q = { k: 'build', type: a.type, lv: 1, spec: -1, plot: at || u.plot, ask: !at && !!u.plot }; fly = !wide && !!at; }
+    else if (a && TOOLS[a.k]) q = { k: 'tool', tool: a.k }; else if (this.look) q = { k: 'look', type: this.look, lv: 1, spec: -1, plot: u.plot && !u.plot.stall ? u.plot : null }; else if (this.over1 && !this.slotKind && !g.hand) q = { k: 'look', type: this.over1, lv: 1, spec: -1 }; else if (u.plot && !u.plot.stall && !this.slotKind) q = { k: 'plot' };
+    const T = q && q.plot, key = q ? [fly, q.k, q.type || q.tool, q.lv, q.spec, T ? T.c + ',' + T.r + (T.stall ? T.stall.id : '') : '-', q.ask, g.stalls.length, q.type ? g.coins >= g.buildCost(q.type) : '', g.wave].join() : '';
+    if (key !== this.peekKey) {
+      this.peekKey = key; for (const c of this.cardEls) c.classList.toggle('look', !a && c.dataset.type === this.look); const box = fly ? E.fly : E.peek, other = fly ? E.peek : E.fly; other.hidden = true; box.hidden = !q; if (q) { box.innerHTML = this.intro(q); NM.paintArt(box); } E.ctrl.hidden = !wide && (this.slotKind === 'stall' || !!q && !fly);
+    } else E.ctrl.hidden = !wide && (this.slotKind === 'stall' || !!q && !fly);
+    if (!wide && E.counter.offsetHeight !== this.cg) this.root.style.setProperty('--cg', (this.cg = E.counter.offsetHeight) + 'px');
+    if (fly) { const y = d ? d.y : p.y, S = this.view.S, top = E.fly.offsetTop, h = E.fly.offsetHeight; if (!this.low && y - S * 1.5 < top + h) this.low = true; else if (this.low && y > this.app.root.clientHeight * .52) this.low = false; E.fly.classList.toggle('low', this.low); } else this.low = false;
+  }
+  intro(q) {
+    const g = this.game; if (q.k === 'plot') return `<div class="pk ask"><b>這一格要擺什麼？</b><p>點下面的攤位，先看效果再決定。</p></div>`;
+    if (q.k === 'tool') { const t = TOOLS[q.tool]; return `<div class="pk">${art('icon:' + q.tool, 46)}<div class="tx"><div class="hd"><b>${t.name}</b></div><p>${t.how}</p></div><button class="ib" data-b="off" aria-label="取消">${X}</button></div>`; }
+    const d = STALLS[q.type], sp = q.spec >= 0 ? d.spec[q.spec] : null, cost = g.buildCost(q.type), miss = cost - g.coins, buy = q.k === 'build' || q.k === 'look', fans = d.fl && g.wave < g.total ? g.wavePreview(g.wave + 1).filter(n => FOES[n.type].love === d.fl) : [];
+    return `<div class="pk f-${d.fl || 'none'}">${art(`stall:${q.type}:${q.lv}:${q.spec}:${this.save.skin}`, 44, 60)}<div class="tx"><div class="hd"><b>${sp ? sp.name : d.name}</b>${q.lv > 1 ? `<span class="tag s">${q.lv === 4 ? '招牌' : q.lv + ' 級'}</span>` : ''}${chip(d.fl)}${sp ? '' : role(q.type)}${buy ? `<span class="co${miss > 0 ? ' no' : ''}">${miss > 0 ? `還差 ${miss} 元` : money(cost)}</span>` : ''}</div><p>${sp ? sp.desc : d.how}</p>${q.ask ? '' : `<div class="gs">${gauge(q.type, q.lv, q.spec)}${fans.length ? `<span class="fans">下一波${fans.map(n => art('foe:' + n.type, 20)).join('')}愛吃</span>` : ''}</div>`}</div>${q.drag || !buy || q.ask ? '' : `<button class="ib" data-b="demo" aria-label="看${d.name}的示範">${PLAY}<small>示範</small></button>`}</div>${q.plot || q.drag ? `<div class="at"><div class="tx">${this.where(q)}</div>${q.ask ? '<button class="btn sm" data-b="put">擺這裡</button>' : ''}</div>` : ''}`;
+  }
+  /* 這一格好不好：顧得到多長的路、跟旁邊的攤位能配出什麼 */
+  where(q) {
+    const g = this.game, P = q.plot; if (!P) return '<span>移到發亮的格子上，再放開。</span>'; if (q.self && P === q.self.plot) return '<span>現在擺在這裡。</span>';
+    if (P.stall && P.stall !== q.self) { if (q.k === 'move') { const k = g.dropKind(q.self, P.c, P.r); return k === 'merge' ? `<b>兩台合併，升一級！</b>` : `<span>跟${P.stall.def.name}互換位置。</span>`; } if (q.k === 'hand' && P.stall.type === q.type && P.stall.lv === q.lv) return '<b>疊上去合併，升一級！</b>'; return '<span>這格已經有攤位了。</span>'; }
+    const w = g.scout(q.type, P, q), n = Math.max(1, Math.round(w.v)), d = STALLS[q.type], sup = d.kind === 'support', sw = g.sway(q.type, P, q).sort((a, b) => Math.abs(b.more) - Math.abs(a.more) || !!a.fl - !!b.fl)[0], who = !sw ? '' : !sup ? `愛吃${FL[d.fl].name}的客人` : sw.fl ? '有些客人' : '客人都', far = sw && sw.more > .5, star = [0, 1, 2].map(i => art('icon:star' + (i < w.grade ? '' : ':1'), 17)).join('');
+    const say = far ? `${who}會繞過來，多走 ${Math.round(sw.more)} 格` : w.dead ? '旁邊這條路沒人走，餵不到客人' : sup ? w.v ? `旁邊有 ${w.v} 攤可以幫忙` : '旁邊還沒有攤位，幫不上忙' : w.grade === 3 ? `好位置，顧得到 ${n} 格路` : w.grade === 2 ? `還不錯，顧得到 ${n} 格路` : w.grade === 1 ? `有點偏，只顧得到 ${n} 格路` : '離路太遠，餵不到客人';
+    return `${w.grade || !far ? `<span class="str">${star}</span>` : ''}<b>${say}</b>${sw && sw.more < -.5 ? `<span class="mate no">${who}會改走近路，少走 ${Math.round(-sw.more)} 格</span>` : ''}${w.mates.map(m => { const [x, y] = m.key.split('+'); return `<span class="mate">${fl(x, 16)}${fl(y, 16)}配${m.s.def.short}：${REACTIONS[m.key].name}</span>`; }).join('')}${w.help ? `<span class="mate">叫賣攤幫忙，手速 +${Math.round(w.help * 100)}%</span>` : ''}`;
+  }
   /* slot：攤台下方那塊會換內容的區域 */
   slot(kind, sel) {
     const g = this.game, s = this.el.slot, C = this.el.counter; if (kind !== 'claw') this.clawWait = false; /* 動畫沒看完就關掉，攤車照樣到手上 */ if (kind !== 'stall') this.ui.sel = null; else if (sel) this.ui.sel = sel; this.slotKind = kind; this.claw = null; this.el.info.hidden = true; if (g.hand && !kind) { kind = this.slotKind = 'hand'; this.ui.arm = { k: 'hand' }; }
-    const wide = this.app.root.classList.contains('wide'); this.el.shelf.hidden = !wide && !!kind; C.querySelector('.ctrl').hidden = !wide && kind === 'stall'; if (!kind) { s.innerHTML = ''; this.info(); return; }
+    const wide = this.app.root.classList.contains('wide'); this.el.shelf.hidden = !wide && !!kind; if (kind) this.look = null; if (!kind) { s.innerHTML = ''; this.info(); return; }
     if (kind === 'stall') {
       const q = this.ui.sel, d = q.def, sp = q.spec >= 0 ? d.spec[q.spec] : null, up = g.upCost(q), three = q.lv === 3;
       s.innerHTML = `<div class="ins"><div class="ins-h">${art(`stall:${q.type}:${q.lv}:${q.spec}:${this.save.skin}`, 38, 44)}<div class="tx"><b>${sp ? sp.name : d.name}</b> <span class="tag s">${q.lv === 4 ? '招牌' : q.lv + ' 級'}</span> ${d.fl ? fl(d.fl, 20) : ''}<div class="st" id="insSt"></div></div><button class="x" data-b="close" aria-label="關閉">${X}</button></div>`
-        + (three ? `<div class="pick2">${d.spec.map((o, i) => `<button class="btn paper sm" data-b="spec${i}"><b>${o.name}</b><small>${o.desc}</small><span class="c">${q.freeSpec ? '免費！' : money(up)}</span></button>`).join('')}</div>` : sp ? `<div class="st" style="margin-top:4px">${sp.desc}</div>` : '')
+        + (three ? `<div class="pick2">${d.spec.map((o, i) => `<button class="btn paper sm" data-b="spec${i}"><b>${o.name}</b><small>${o.desc}</small><span class="c">${q.freeSpec ? '免費！' : money(up)}</span></button>`).join('')}</div>` : `<div class="st how">${sp ? sp.desc : d.how}</div>`)
         + `<div class="ins-b">${d.kind === 'support' || q.st.kind === 'aura' ? '' : `<button class="btn paper sm" data-b="mode">先餵${MODE[q.mode]}</button>`}<button class="btn paper sm" data-b="sell">收攤 +${g.sellValue(q)}</button>${q.lv < 3 ? `<button class="btn sm jade up" data-b="up">升級 ${money(up)}</button>` : ''}</div></div>`;
       this.slotStats();
     } else if (kind === 'claw') {
       const o = g.clawOdds(), cost = g.clawCost(); s.innerHTML = `<div class="ins"><div class="cwrap"><canvas id="clawCv" style="width:88px;height:72px;flex:none" aria-hidden="true"></canvas><div class="tx"><div class="hd"><b>夾一台隨機攤車</b><button class="x" data-b="close" aria-label="關閉">${X}</button></div><div class="odds">${o.map((v, i) => `<span>${i + 1} 級 ${Math.round(v * 100)}%</span>`).join('')}</div></div></div><div class="ins-b"><button class="btn sm sun up" data-b="grab">夾！${money(cost)}</button></div></div>`; this.claw = new NM.ClawAnim($('clawCv'));
-    } else if (kind === 'hand') { const h = g.hand; s.innerHTML = `<div class="ins"><div class="cwrap">${art(`stall:${h.type}:${h.lv}:-1:${this.save.skin}`, 60, 72)}<div class="tx"><b>${h.lv} 級${STALLS[h.type].name}</b><br>點格子放下，或疊到同款同級的攤位上合併。</div><button class="btn paper sm" data-b="dump">賣掉 +${Math.floor(h.invest * .7)}</button></div></div>`; }
+    } else if (kind === 'hand') { const h = g.hand; s.innerHTML = `<div class="ins"><div class="cwrap">${art(`stall:${h.type}:${h.lv}:-1:${this.save.skin}`, 60, 72)}<div class="tx"><b>${h.lv} 級${STALLS[h.type].name}</b><br>${STALLS[h.type].how}點格子放下，或疊到同款同級的攤位上合併。</div><button class="btn paper sm" data-b="dump">賣掉 +${Math.floor(h.invest * .7)}</button></div></div>`; }
     NM.paintArt(s); this.poorSlot();
   }
   slotStats() {
@@ -112,7 +172,8 @@ class Battle {
   /* 寬螢幕右側空著的時候，列出下一波的客人和口味 */
   info() {
     const g = this.game, s = this.el.info; if (!g) return; const n = Math.min(g.wave + 1, g.total), L = this.app.root.classList.contains('wide') && !this.slotKind && g.wave < g.total ? g.wavePreview(n) : []; s.hidden = !L.length; if (!L.length) return;
-    s.innerHTML = `<h3>第 ${n} 波的客人</h3>${L.map(u => { const D = FOES[u.type]; return `<div class="who">${art('foe:' + u.type, 46)}<div><b>${D.name}</b> ×${u.count}<small>${tastes(D)}</small></div></div>`; }).join('')}`; NM.paintArt(s);
+    const W = g.forks.length ? g.ways(g.crowd(n)).at : null, path = t => { let far = 0, mix = 0; for (const f in W) for (const to in W[f]) for (const q of W[f][to]) if (q.type === t) { if (q.maybe) mix = 1; else if (g.edges[f].next[0].id !== to) far = 1; } return W ? ` <span class="tag${far || mix ? ' s' : ''}">${mix ? '看口味走' : far ? '繞遠路' : '走近路'}</span>` : ''; };
+    s.innerHTML = `<h3>第 ${n} 波的客人</h3>${L.map(u => { const D = FOES[u.type]; return `<div class="who">${art('foe:' + u.type, 46)}<div><b>${D.name}</b> ×${u.count}${path(u.type)}<small>${tastes(D)}</small></div></div>`; }).join('')}`; NM.paintArt(s);
   }
   poorSlot() { const g = this.game, s = this.el.slot; if (!g) return; const q = this.ui.sel; if (this.slotKind === 'stall' && q) { const c = g.upCost(q); s.querySelectorAll('[data-b=up],[data-b=spec0],[data-b=spec1]').forEach(b => b.classList.toggle('poor', g.coins < c)); } if (this.slotKind === 'claw') { const b = s.querySelector('[data-b=grab]'); if (b) b.classList.toggle('poor', g.coins < g.clawCost()); } }
   slotAct(b, el) {
@@ -122,19 +183,20 @@ class Battle {
     else if (b === 'grab') { const c = g.clawCost(); if (this.clawWait) return; const r = g.claw(); if (!r) return this.poor(c - g.coins, el); this.clawWait = true; this.claw.start(r.type, r.lv); this.snd.play('claw'); el.disabled = true; } else if (b === 'dump') { g.sellHand(); this.snd.play('coin'); this.disarm(); this.slot(null); }
   }
   poor(n, el) { this.snd.play('no'); if (n > 0) this.app.toast(`還差 ${n} 元`); if (el) { el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake'); } }
-  arm(a) { this.ui.arm = a; this.ui.plot = null; for (const c of this.cardEls) c.classList.toggle('on', !!a && a.k === 'build' && c.dataset.type === a.type); }
+  arm(a, plot = null) { this.armAt = performance.now(); this.ui.arm = a; this.ui.plot = plot; this.look = null; for (const c of this.cardEls) c.classList.toggle('on', !!a && a.k === 'build' && c.dataset.type === a.type); }
   disarm() { this.arm(this.game && this.game.hand && !this.clawWait ? { k: 'hand' } : null); }
 
   /* ───────── 指令 ───────── */
   start() { const g = this.game; if (g.canStart()) { g.startWave(); if (this.slotKind === 'stall') this.slot(null); } else this.snd.play('no'); }
   tapCard(t, el) {
     const g = this.game; if (g.hand) return this.app.toast('先把手上的攤車放好'); if (t === 'claw') { this.arm(null); this.snd.play('tap'); this.slot('claw'); return; }
-    const c = g.buildCost(t); if (g.coins < c) return this.poor(c - g.coins, el); if (this.ui.plot && !this.ui.plot.stall) { this.build(t, this.ui.plot); return; }
-    if (this.ui.sel) this.slot(null); if (this.ui.arm && this.ui.arm.type === t) this.arm(null); else this.arm({ k: 'build', type: t }); this.snd.play('tap');
+    const c = g.buildCost(t), P = this.ui.plot && !this.ui.plot.stall ? this.ui.plot : null, same = this.ui.arm && this.ui.arm.type === t; if (this.ui.sel) this.slot(null);
+    if (g.coins < c) { const was = this.look; this.arm(null, P); this.look = was === t ? null : t; return this.poor(c - g.coins, el); } /* 買不起也看得到說明 */
+    if (same && P) return void this.build(t, P); if (same) this.arm(null); else this.arm({ k: 'build', type: t }, P); this.snd.play('tap');
   }
   build(t, p) { const g = this.game, s = g.build(t, p.c, p.r); if (s) { this.arm(null); this.ui.plot = null; } else this.poor(g.buildCost(t) - g.coins); return s; }
-  armSpell(k) { const g = this.game, s = g.spell[k]; if (this.ui.arm && this.ui.arm.k === k) { this.disarm(); return; } if (s.cd > 0) return this.poor(0, this.el[k]); if (k === 'extra' && !g.stalls.some(q => q.def.kind !== 'support')) return this.app.toast('先擺攤才能加菜'); this.slotKind === 'stall' && this.slot(null); this.arm({ k }); this.snd.play('tap'); this.app.toast(k === 'crack' ? '點一下要放鞭炮的地方' : '點一台攤車，6 秒內手速 2.4 倍'); }
-  skill() { const g = this.game; if (!g.hero) return; if (!g.heroSkill()) this.poor(0, this.el.hero); }
+  armSpell(k) { const g = this.game, s = g.spell[k]; if (this.ui.arm && this.ui.arm.k === k) { this.disarm(); return; } if (s.cd > 0) { this.app.toast(`${TOOLS[k].name}：再等 ${Math.ceil(s.cd)} 秒`); return this.poor(0, this.el[k]); } if (k === 'extra' && !g.stalls.some(q => q.def.kind !== 'support')) return this.app.toast('先擺攤才能加菜'); this.slotKind === 'stall' && this.slot(null); this.arm({ k }); this.snd.play('tap'); }
+  skill() { const g = this.game; if (!g.hero) return; if (!g.heroSkill()) { this.app.toast(`${g.hero.def.skill}：再等 ${Math.ceil(g.hero.skill)} 秒`); this.poor(0, this.el.hero); } }
   setSpeed() { this.speed = this.speed % 3 + 1; this.save.set.speed = this.speed; NM.Save.soon(); this.el.speed.textContent = this.speed + '×'; this.snd.play('tap'); }
 
   /* ───────── 點擊與拖曳 ───────── */
@@ -161,14 +223,16 @@ class Battle {
       const up = no => e => { if (!q) return; const was = q; q = null; if (was.on) { if (this.ui.drag) this.drop(this.ui.drag, no); this.eat = performance.now(); } }; el.addEventListener('pointerup', up(false)); el.addEventListener('pointercancel', up(true));
     };
     over(E.shelf, { pick: e => { const c = e.target.closest('.card'); return c && c.dataset.type !== 'claw' ? c.dataset.type : null; }, drag: t => { const g = this.game; if (g.hand) return null; if (g.coins < g.buildCost(t)) { this.poor(g.buildCost(t) - g.coins); return null; } return { k: 'build', type: t }; } });
+    E.shelf.addEventListener('pointerover', e => { const c = e.pointerType === 'mouse' && e.target.closest('.card'); this.over1 = c && c.dataset.type !== 'claw' ? c.dataset.type : null; }); E.shelf.addEventListener('pointerleave', () => { this.over1 = null; });
     for (const k of ['crack', 'extra']) over(E[k], { pick: () => this.game.spell[k].cd <= 0 && k, drag: () => ({ k: 'spell', id: k }) });
     const click = (el, fn) => el.addEventListener('click', e => { if (!this.game || performance.now() - (this.eat || -999) < 60) return; fn(e); });
     click(E.shelf, e => { const c = e.target.closest('.card'); if (c) this.tapCard(c.dataset.type, c); }); click(E.crack, () => this.armSpell('crack')); click(E.extra, () => this.armSpell('extra')); click(E.hero, () => this.skill()); click(E.start, () => this.start());
+    click(E.peek, e => { const b = e.target.closest('[data-b]'); if (!b) return; if (b.dataset.b === 'off') { this.snd.play('back'); this.disarm(); } else if (b.dataset.b === 'put') this.build(this.ui.arm.type, this.ui.plot); else if (b.dataset.b === 'demo') { this.snd.play('tap'); this.app.stallInfo(this.look || this.ui.arm.type); } });
     click(E.slot, e => { const b = e.target.closest('[data-b]'); if (b) this.slotAct(b.dataset.b, b); }); click(E.speed, () => this.setSpeed()); click(E.pause, () => { this.snd.play('tap'); this.app.pause(this); }); click(E.newfoe, () => { E.newfoe.hidden = true; this.newT = 0; }); click(E.tip, e => { if (e.target.closest('button')) this.tutOk(); });
-    H.addEventListener('pointerdown', e => { if (e.button || !this.game) return; this.snd.unlock(); this.tutTouch(); try { H.setPointerCapture(e.pointerId); } catch (x) {} const p = this.pt(e); d = { p, h: this.hit(p), touch: e.pointerType !== 'mouse' }; this.ui.ptr = { ...p, plot: d.h.plot, hover: !d.touch }; });
+    H.addEventListener('pointerdown', e => { if (e.button || !this.game) return; this.tutTouch(); try { H.setPointerCapture(e.pointerId); } catch (x) {} const p = this.pt(e); d = { p, h: this.hit(p), touch: e.pointerType !== 'mouse' }; this.ui.ptr = { ...p, plot: d.h.plot, hover: !d.touch || !!(this.ui.arm && this.ui.arm.k === 'build'), t0: performance.now(), touch: d.touch }; });
     H.addEventListener('pointermove', e => {
       if (!this.game) return; const p = this.pt(e); if (!d) { const h = this.hit(p); this.ui.ptr = { ...p, plot: h.plot, hover: e.pointerType === 'mouse' }; H.style.cursor = h.plot || this.ui.arm ? 'pointer' : 'default'; return; }
-      if (!d.on && Math.hypot(p.x - d.p.x, p.y - d.p.y) > 11) { d.on = true; const a = this.ui.arm; if (a && a.k === 'hand' && !d.h.stall) this.ui.drag = { k: 'hand' }; else if (d.h.stall && !(a && a.k !== 'build')) { this.arm(null); if (this.slotKind) this.slot(null); this.ui.drag = { k: 'move', s: d.h.stall }; } }
+      if (!d.on && Math.hypot(p.x - d.p.x, p.y - d.p.y) > 11) { d.on = true; const a = this.ui.arm; if (a && a.k === 'hand' && !d.h.stall) this.ui.drag = { k: 'hand' }; else if (a && a.k === 'build') this.ui.drag = { k: 'build', type: a.type }; else if (d.h.stall && !(a && a.k !== 'build')) { this.arm(null); if (this.slotKind) this.slot(null); this.ui.drag = { k: 'move', s: d.h.stall }; } }
       if (this.ui.drag) this.dragTo(this.ui.drag, p, d.touch); else this.ui.ptr = { ...p, plot: null };
     });
     H.addEventListener('pointerup', e => { if (!d || !this.game) { d = null; return; } const q = d; d = null; if (this.ui.drag) this.drop(this.ui.drag); else this.tap(this.hit(q.on ? this.pt(e) : q.p), q.on ? this.pt(e) : q.p); if (q.touch) this.ui.ptr = null; });
@@ -183,13 +247,13 @@ class Battle {
     }
     if (h.stall) { this.ui.plot = null; if (this.ui.sel === h.stall) this.slot(null); else { this.slot('stall', h.stall); this.snd.play('tap'); } return; }
     if (h.plot) { const was = this.ui.plot; if (this.slotKind) this.slot(null); this.ui.plot = was === h.plot ? null : h.plot; this.snd.play('tap'); return; }
-    this.ui.plot = null; const had = this.slotKind; if (had) this.slot(null); if (h.foe) this.foeCard(h.foe.type); if ((h.road || !had) && g.hero && h.x > 0 && h.x < 8 && h.y > 0 && h.y < 10) g.heroMove(h.x, h.y);
+    this.ui.plot = this.look = null; const had = this.slotKind; if (had) this.slot(null); if (h.foe) this.foeCard(h.foe.type); else if (h.road && this.view.darkAt(h.x, h.y)) this.roadCard(); if ((h.road || !had) && g.hero && h.x > 0 && h.x < 8 && h.y > 0 && h.y < 10) g.heroMove(h.x, h.y);
   }
   key(e) {
     const g = this.game; if (!g || this.app.modalOpen || e.ctrlKey || e.metaKey || e.altKey || /INPUT|TEXTAREA/.test(e.target.tagName)) return; const k = e.key.toLowerCase(), q = this.ui.sel; let ok = true;
     if (/^[1-9]$/.test(k)) { const c = this.cardEls[+k - 1]; if (c) this.tapCard(c.dataset.type, c); } else if (k === ' ') this.start(); else if (k === 'p' || (k === 'escape' && !this.ui.arm && !this.slotKind && !this.ui.plot)) this.app.pause(this); else if (k === 'escape') { this.ui.plot = null; this.arm(null); this.slot(null); }
     else if (k === 'f') this.setSpeed(); else if (k === 'q') this.skill(); else if (k === 'w') this.armSpell('crack'); else if (k === 'e') this.armSpell('extra'); else if (k === 'u' && q) { const c = g.upCost(q); if (q.lv === 3) this.app.toast('選一道招牌菜'); else if (!g.upgrade(q)) this.poor(c - g.coins); } else if (k === 's' && q) { g.sell(q); this.slot(null); } else if (k === 't' && q) { g.cycleMode(q); this.slotDirty = true; } else ok = false;
-    if (ok) { this.snd.unlock(); e.preventDefault(); }
+    if (ok) e.preventDefault();
   }
 
   /* ───────── 秘方三選一 ───────── */
@@ -205,31 +269,35 @@ class Battle {
   /* ───────── 教學：阿嬤的提示 ───────── */
   tutBegin() {
     const L = TUT[this.mode.k === 'stage' ? this.game.stage.id : ''], done = this.save.tut; this.steps = L ? L.filter(s => !done[this.game.stage.id + s.id]) : []; if (this.game.wave > 1 || this.mode.replay) this.steps = this.steps.filter(s => s.late);
-    this.step = null; if (!L || !this.steps.length) { this.steps = []; }
+    this.step = null; if (this.game.forks.length) this.steps.push(...FORK.filter(s => !done[s.key]));
   }
   tutTick(dt) {
-    const E = this.el, g = this.game; if (this.step) { const s = this.step; if (!this.app.modalOpen && !this.paused) this.stepT += dt; if (s.done && s.done(this) || s.ok && this.stepT > (g.phase === 'wave' ? 11 : 40)) this.tutOk(); else this.point(s); return; }
+    const E = this.el, g = this.game; if (this.step) { const s = this.step; if (!this.app.modalOpen && !this.paused) this.stepT += dt; if (s.done && s.done(this) || s.ok && this.stepT > (g.phase === 'wave' ? 11 : 40)) this.tutOk(); else { this.say(s); this.point(s); } return; }
     this.tutWait = (this.tutWait || 0) - dt; if (this.tutWait > 0 || this.app.modalOpen || this.over) return; const s = this.steps[0]; if (!s) return; if (s.done && s.done(this)) { this.tutMark(s); return; } if (s.when && !s.when(this)) return;
-    this.step = s; this.stepT = 0; E.newfoe.hidden = true; this.newT = 0; E.tip.innerHTML = `${art('bust:ama', 46)}<p>${s.text}</p>${s.ok ? '<button class="btn sm paper">好</button>' : ''}`; E.tip.hidden = false; NM.paintArt(E.tip);
+    this.step = s; this.stepT = 0; this.said = ''; E.newfoe.hidden = true; this.newT = 0; this.say(s); E.tip.hidden = false; E.tip.classList.toggle('lead', !!s.n);
   }
+  /* 提示的字會跟著玩家做到哪裡而變 */
+  say(s) { const t = typeof s.text === 'function' ? s.text(this) : s.text; if (!t || t === this.said) return; this.said = t; const E = this.el.tip; E.innerHTML = `${art('bust:ama', 46)}<p>${s.n ? `<span class="tag">${s.n}／3</span> ` : ''}${t}</p>${s.ok ? '<button class="btn sm paper">好</button>' : ''}`; NM.paintArt(E); }
   tutMark(s) { this.steps = this.steps.filter(q => q !== s); this.save.tut[s.key || this.game.stage.id + s.id] = 1; NM.Save.soon(); }
-  tutOk() { if (!this.step) return; this.tutMark(this.step); this.step = null; this.tutWait = .5; this.el.tip.hidden = true; this.finger(false); this.ui.hint = null; }
+  tutOk() { if (!this.step) return; this.tutMark(this.step); this.step = null; this.tutWait = .5; this.el.tip.hidden = true; this.el.tip.classList.remove('up', 'off'); this.finger(false); this.ui.hint = null; }
   tutTouch() { if (this.step && this.step.ok && this.stepT > 3.5) this.tutOk(); }
-  finger(on) { this.el.hand.toggleAttribute('hidden', !on); } /* SVG 沒有 hidden 屬性，要用 attribute */
+  finger(on, box) { this.el.hand.toggleAttribute('hidden', !on); const s = this.el.spot; s.hidden = !on || !box; if (on && box) { s.style.left = box[0] - 5 + 'px'; s.style.top = box[1] - 5 + 'px'; s.style.width = box[2] + 10 + 'px'; s.style.height = box[3] + 10 + 'px'; } } /* SVG 沒有 hidden 屬性，要用 attribute */
   point(s) {
-    const h = this.el.hand, at = s.at && s.at(this); this.ui.hint = null; let x, y; if (!at || this.app.modalOpen || this.ui.drag) return this.finger(false);
-    if (at.plot) { this.ui.hint = at.plot; x = this.view.px(at.plot.x); y = this.view.py(at.plot.y); } else if (at.x !== undefined) { x = this.view.px(at.x); y = this.view.py(at.y); } else { const el = typeof at === 'string' ? this.root.querySelector(at) : at; if (!el || !el.offsetParent) return this.finger(false); const r = el.getBoundingClientRect(), o = this.app.root.getBoundingClientRect(); x = r.left - o.left + r.width / 2; y = r.top - o.top + r.height * .6; }
-    this.finger(true); h.style.left = x + 'px'; h.style.top = y + 'px';
+    const h = this.el.hand, at = s.at && s.at(this), T = this.el.tip; T.classList.toggle('off', !!(this.ui.drag && this.ui.drag.on)); T.classList.toggle('up', !!(at && at.plot && at.plot.y > 4.6)); this.ui.hint = null; let x, y, box = null; if (!at || this.app.modalOpen || this.ui.drag) return this.finger(false);
+    if (at.plot) { this.ui.hint = at.plot; x = this.view.px(at.plot.x); y = this.view.py(at.plot.y); } else if (at.x !== undefined) { x = this.view.px(at.x); y = this.view.py(at.y); } else { const el = typeof at === 'string' ? this.root.querySelector(at) : at; if (!el || !el.offsetParent) return this.finger(false); const r = el.getBoundingClientRect(), o = this.app.root.getBoundingClientRect(); x = r.left - o.left + r.width / 2; y = r.top - o.top + r.height * .6; if (s.n || s.box) box = [r.left - o.left, r.top - o.top, r.width, r.height]; }
+    this.finger(true, box); h.style.left = x + 'px'; h.style.top = y + 'px';
   }
   bestPlot(type) { const g = this.game, R = STALLS[type].range[0]; let b = null, bs = -1; for (const p of g.plots) if (!p.stall) { let n = 0; for (const id in g.edges) { const e = g.edges[id]; for (let i = 0; i < e.n; i += 3) if (e.ys[i] > 0 && Math.hypot(e.xs[i] - p.x, e.ys[i] - p.y) <= R) n++; } if (n > bs) { bs = n; b = p; } } return b; }
 }
-const place = t => b => b.ui.arm && b.ui.arm.type === t ? { plot: b.bestPlot(t) } : `[data-type=${t}]`;
+/* 帶玩前兩步的字：還沒選攤位、選好了、正在拖，各講一句 */
+const put = (t, first) => b => b.ui.drag && b.ui.drag.on ? '移到<b>發亮的格子</b>上，再放開手指。' : b.ui.arm && b.ui.arm.k === 'build' ? '看一下它的效果，再點<b>發亮的格子</b>擺下去。' : first;
+const place = t => b => b.ui.arm && b.ui.arm.k === 'build' ? { plot: b.bestPlot(b.ui.arm.type) } : `[data-type=${t}]`;
 /* when = 何時出現；at = 手指指哪裡；done = 自動完成條件；ok = 有「好」按鈕 */
 const TUT = {
   '1-1': [
-    { id: 'a', text: '餓鬼快到了，先擺攤！點<b>珍奶攤</b>，再點發亮的格子。', at: place('boba'), done: b => b.game.stalls.length > 0 || b.game.wave > 0 },
-    { id: 'b', text: '再擺一台<b>雞排攤</b>。有甜有鹹，客人才留得住。', at: place('cutlet'), done: b => b.game.stalls.length > 1 || b.game.wave > 0 },
-    { id: 'c', text: '擺好了就按<b>開門</b>，放牠們進來吃。', at: () => '#bStart', done: b => b.game.wave > 0 },
+    { id: 'a', n: 1, text: put('boba', '餓鬼快到了！先點<b>珍奶</b>這一攤。'), at: place('boba'), done: b => b.game.stalls.length > 0 || b.game.wave > 0 },
+    { id: 'b', n: 2, text: put('cutlet', '再來一台<b>雞排</b>，有甜有鹹才留得住客人。'), at: place('cutlet'), done: b => b.game.stalls.length > 1 || b.game.wave > 0 },
+    { id: 'c', n: 3, text: '擺好了，按<b>開門</b>放牠們進來吃。', at: () => '#bStart', done: b => b.game.wave > 0 },
     { id: 'd', text: '肚子就是血條，<b>越鼓越飽</b>。吃飽會付錢走人，沒吃飽就偷供品！', when: b => b.game.foes.some(f => f.y > 1.6), ok: 1, done: b => b.game.wave > 1 },
     { id: 'e', text: '有錢了。<b>點一下攤位</b>就能升級。', when: b => b.game.paid > 0 && b.game.stalls.some(s => b.game.coins >= b.game.upCost(s)), at: b => b.slotKind === 'stall' ? '[data-b=up]' : b.game.stalls[0] && { x: b.game.stalls[0].x, y: b.game.stalls[0].y }, done: b => b.used.upgrade || b.game.wave > 3 },
     { id: 'f', late: 1, text: '點<b>路面</b>，阿嬤就走過去幫忙。她的頭像亮了就點一下，塞大家一碗飯。', when: b => b.game.wave > 1 && b.game.foes.length > 2, ok: 1, at: () => '#bHero', done: b => b.used.skill || (b.used.hmove && b.game.wave > 3) },
@@ -245,10 +313,14 @@ const TUT = {
     { id: 'b', late: 1, text: '攤車可以<b>推</b>：按住拖到別格。兩台同款同級拖在一起，直接合併升級。', when: b => b.game.phase === 'build' && b.game.wave > 1, ok: 1, done: b => b.used.move || b.used.merge },
     { id: 'c', late: 1, text: '大肚鬼王要來了。牠<b>愛吃鹹的</b>，雞排攤多準備幾台。', when: b => b.game.wave > 6 && b.game.phase === 'build', ok: 1, done: b => b.game.wave > 8 },
   ],
-  '2-1': [
-    { id: 'a', text: '這條街會<b>分岔</b>。路上的小圖告訴你：愛吃那種口味的客人會往哪走。', ok: 1, done: b => b.game.wave > 1 },
-    { id: 'b', text: '右邊那條比較長。把<b>甜的</b>擺在右邊，愛甜的燈猴就會繞遠路。', ok: 1, done: b => b.game.wave > 2 },
-  ],
 };
+/* 有岔路的地圖：第一次遇到時，帶玩家親手把客人引到遠路一次 */
+const FORK = [
+  { key: 'fork1', box: 1, when: b => b.game.phase === 'build' && !!b.lead(), at: b => { const L = b.lead(); return L && (b.ui.arm && b.ui.arm.k === 'build' ? b.ui.arm.type === L.stall && { plot: L.plot } : `[data-type=${L.stall}]`); }, done: b => b.used.lured || b.step && b.step.key === 'fork1' && b.game.phase === 'wave',
+    text: b => { const L = b.lead(), a = b.ui.arm || b.ui.drag; if (!L) return ''; return a && a.type === L.stall ? `擺在<b>發亮的格子</b>，${FOES[L.foe].name}就會繞遠路，多走 ${Math.round(L.more)} 格。` : `下一波有<b>${FOES[L.foe].name}</b>，愛吃${FL[FOES[L.foe].love].name}的。點<b>${STALLS[L.stall].short}</b>，把牠引到暗的那條路。`; } },
+  { key: 'fork2', when: b => b.used.lured, ok: 1, text: '牠改走遠路了！走得越久，吃得越多。', done: b => b.game.wave > 0 && b.game.phase === 'wave' && b.game.foes.length > 5 },
+];
+/* 這些事件之後，客人可能會改道 */
+const REWAY = { build: 1, upgrade: 1, merge: 1, move: 1, sell: 1, ready: 1, card: 1, wave: 1, clear: 1 };
 NM.Battle = Battle;
 })(typeof window !== 'undefined' ? window : globalThis);

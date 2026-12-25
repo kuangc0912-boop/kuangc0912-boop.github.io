@@ -7,7 +7,7 @@
 const NM = root.NM, KEY = 'chibao.save.v1', S = NM.STAGES;
 const fresh = () => ({
   v: 1, stars: {}, hot: {}, tokens: 0, fed: 0, seen: {}, found: {}, perks: {}, skins: ['classic'], skin: 'classic', pro: false, got: { free: 0, pro: 0 },
-  best: 0, daily: { date: '', done: false, best: 0 }, loadout: [], hero: 'ama', diff: 1, set: { music: .5, sfx: .8, fx: true, auto: false, speed: 1 }, tut: {}, known: {}, run: null, all: false, wins: 0, t: 0, epoch: 0,
+  best: 0, daily: { date: '', done: false, best: 0 }, loadout: [], hero: 'ama', diff: 1, set: { music: .5, sfx: .8, mute: false, fx: true, auto: false, speed: 1 }, tut: {}, known: {}, run: null, all: false, wins: 0, t: 0, epoch: 0,
 });
 /* 讀回來的資料逐欄補齊，舊存檔或壞檔都不會讓遊戲掛掉 */
 function clean(d) {

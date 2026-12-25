@@ -4,8 +4,8 @@
 (function (root) {
 'use strict';
 const NM = root.NM, hz = m => 440 * Math.pow(2, (m - 69) / 12);
-/* 總音量：離線渲染量過，配樂約 −26 dB、混戰約 −15 dB，不會爆音 */
-const MUS = 2.4, SFX = 2.3;
+/* 總音量：離線渲染量過，配樂約 −22 dB、混戰約 −15 dB，不會爆音；濾掉低音（手機小喇叭）之後也差不多 */
+const MUS = 4.4, SFX = 2.3;
 
 /* 原創五聲音階小調，8 小節，每小節 8 個八分音符；0 = 休止 */
 const TUNE = [
@@ -18,20 +18,42 @@ const TUNE2 = [
 ];
 const CHORD = [[48, 64, 67], [45, 60, 64], [41, 57, 60], [43, 59, 62], [48, 64, 67], [45, 60, 64], [41, 57, 60], [43, 59, 62]];
 
+/* 手機瀏覽器只在「手指放開、點擊、按鍵」的當下准許網頁出聲；「按下」不算，在那時候開聲音會一直是靜音 */
+const GESTURES = ['pointerup', 'touchend', 'mousedown', 'click', 'keydown'];
+const IOS = typeof navigator !== 'undefined' && (/iP(hone|ad|od)/.test(navigator.userAgent) || navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
 class Sound {
-  constructor() { this.ctx = null; this.music = .5; this.sfx = .8; this.last = {}; this.mode = 'menu'; this.key = 0; this.step = 0; this.next = 0; this.intense = 0; }
-  /* 由點擊事件呼叫 */
+  constructor() { this.ctx = null; this.music = .5; this.sfx = .8; this.mute = false; this.last = {}; this.mode = 'menu'; this.key = 0; this.step = 0; this.next = 0; this.intense = 0; this.cued = ''; this.seen = null; }
+  /* 掛在整個頁面上：每次真的點擊都確認聲音還開著（接電話、切走再回來，系統都可能把它關掉） */
+  listen() {
+    for (const n of GESTURES) document.addEventListener(n, () => this.unlock(), { capture: true, passive: true });
+    document.addEventListener('visibilitychange', () => { const c = this.ctx; this.seen = null; if (document.hidden) { if (this.hush) this.hush.pause(); if (c) c.suspend().catch(() => {}); } else if (c && !this.mute) { c.resume().catch(() => {}); this.next = c.currentTime + .1; } });
+  }
   unlock() {
-    if (this.ctx) { if (this.ctx.state === 'suspended' && !document.hidden) this.ctx.resume().catch(() => {}); return; }
+    if (this.mute || document.hidden) return; this.route(); let c = this.ctx; const now = performance.now();
+    /* iPhone 偶爾會說「正在播」但時間其實停住了，這時候整組重開 */
+    if (c && c.state === 'running') { const s = this.seen; if (s && now - s.now > 1500 && c.currentTime === s.at) { this.drop(); c = null; } else { this.seen = { now, at: c.currentTime }; return; } }
+    if (!c) { this.make(); c = this.ctx; } if (c && c.state !== 'running') c.resume().catch(() => {});
+  }
+  /* iPhone 側邊的靜音鍵會連網頁音樂一起關掉；標明這一頁在「播放影音」，就跟看影片一樣照常出聲。舊系統沒有這個設定，改放一段無聲音檔達到同樣效果 */
+  route() {
+    const s = typeof navigator !== 'undefined' && navigator.audioSession; if (s) { try { if (s.type !== 'playback') s.type = 'playback'; } catch (e) {} return; } if (!IOS) return;
+    try { if (!this.hush) { const n = 800, b = new Uint8Array(44 + n), v = new DataView(b.buffer), w = (o, q) => [...q].forEach((ch, i) => { b[o + i] = ch.charCodeAt(0); }); w(0, 'RIFF'); v.setUint32(4, 36 + n, true); w(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, 8000, true); v.setUint32(28, 8000, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true); w(36, 'data'); v.setUint32(40, n, true); b.fill(128, 44); const a = this.hush = document.createElement('audio'); a.loop = true; a.setAttribute('playsinline', ''); a.setAttribute('x-webkit-airplay', 'deny'); a.disableRemotePlayback = true; a.src = 'data:audio/wav;base64,' + btoa(String.fromCharCode(...b)); } if (this.hush.paused) { const q = this.hush.play(); if (q) q.catch(() => {}); } } catch (e) {}
+  }
+  make() {
     const AC = root.AudioContext || root.webkitAudioContext; if (!AC) return;
     try {
       const c = this.ctx = new AC(), lim = c.createDynamicsCompressor(); lim.threshold.value = -10; lim.knee.value = 8; lim.ratio.value = 14; lim.attack.value = .002; lim.release.value = .12; const end = c.createGain(); end.gain.value = .72; lim.connect(end); end.connect(c.destination);
       this.out = c.createGain(); this.out.gain.value = this.sfx * SFX; this.out.connect(lim); this.mus = c.createGain(); this.mus.gain.value = this.music * MUS; this.mus.connect(lim);
       const n = c.sampleRate, b = this.nz = c.createBuffer(1, n, n), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
-      this.next = c.currentTime + .1; this.timer = setInterval(() => this.tick(), 90);
-      document.addEventListener('visibilitychange', () => { if (document.hidden) c.suspend().catch(() => {}); else { c.resume().catch(() => {}); this.next = c.currentTime + .1; } });
+      this.next = c.currentTime + .1; clearInterval(this.timer); this.timer = setInterval(() => this.tick(), 90);
     } catch (e) { this.ctx = null; }
   }
+  drop() { const c = this.ctx; clearInterval(this.timer); this.ctx = this.seen = null; try { if (c) c.close().catch(() => {}); } catch (e) {} }
+  /* 靜音時把整組聲音停掉，也把 iPhone 的播放權還給別的 App */
+  setMute(v) { this.mute = v; const c = this.ctx; if (!v) return this.unlock(); if (this.hush) this.hush.pause(); if (c) c.suspend().catch(() => {}); try { if (navigator.audioSession) navigator.audioSession.type = 'auto'; } catch (e) {} }
+  /* 第一下點擊時聲音還在開機，先記著，一開好就播 */
+  cue(name) { const c = this.ctx; if (c && c.state === 'running') this.play(name); else this.cued = name; }
   volume(music, sfx) { this.music = music; this.sfx = sfx; if (this.ctx) { this.mus.gain.setTargetAtTime(music * MUS, this.ctx.currentTime, .05); this.out.gain.setTargetAtTime(sfx * SFX, this.ctx.currentTime, .05); } }
   scene(mode, key = 0) { this.mode = mode; this.key = key; }
 
@@ -108,13 +130,13 @@ class Sound {
 
   /* ───────── 背景音樂：提前排好 0.25 秒內要響的音 ───────── */
   tick() {
-    const c = this.ctx; if (!c || c.state !== 'running') return; if (this.next < c.currentTime) this.next = c.currentTime + .05; if (this.music <= 0) { this.next = c.currentTime + .1; return; }
+    const c = this.ctx; if (!c || c.state !== 'running') return; if (this.cued) { const q = this.cued; this.cued = ''; this.play(q); } if (this.next < c.currentTime) this.next = c.currentTime + .05; if (this.music <= 0) { this.next = c.currentTime + .1; return; }
     while (this.next < c.currentTime + .28) { const beat = this.mode === 'boss' ? .2 : this.mode === 'wave' ? .235 : this.mode === 'build' ? .262 : .28; this.beat(this.step, this.next, beat); this.step = (this.step + 1) % 256; this.next += beat; }
   }
   beat(n, t, L) {
     const bar = (n >> 3) % 8, i = n & 7, second = (n >> 6) & 1, k = this.key, M = this.mode, bus = this.mus, ch = CHORD[bar], o = { abs: t, bus };
     const m = (second ? TUNE2 : TUNE)[bar][i], quiet = M === 'build' || M === 'menu';
-    if (m && !(M === 'boss' && i & 1)) { this.tone(hz(m + k), L * 2.1, { ...o, v: quiet ? .17 : .15, type: 'triangle' }); this.tone(hz(m + k + 12), L * .9, { ...o, v: .035, type: 'square', lp: 3000 }); }
+    if (m && !(M === 'boss' && i & 1)) { this.tone(hz(m + k), L * 2.1, { ...o, v: quiet ? .17 : M === 'boss' ? .2 : .15, type: 'triangle' }); this.tone(hz(m + k + 12), L * .9, { ...o, v: .035, type: 'square', lp: 3000 }); }
     if (i % 4 === 0) this.tone(hz(ch[0] + k + (i ? 7 : 0) - (M === 'boss' ? 12 : 0)), L * 2, { ...o, v: .24, type: 'triangle' });
     if (i % 4 === 2) for (const q of [ch[1], ch[2]]) this.tone(hz(q + k), L * .9, { ...o, v: .055, type: 'square', lp: 1500 });
     if (M === 'wave' || M === 'boss') { if (i % 4 === 0) this.tone(120, .12, { ...o, v: .3, type: 'sine', to: 46 }); if (i % 4 === 2) this.noise(.07, { ...o, f: 1900, v: .1 }); this.noise(.03, { ...o, f: 8000, v: i & 1 ? .025 : .04 }); if (M === 'boss' && i % 2 === 0) this.tone(hz(ch[0] + k - 12), L, { ...o, v: .1, type: 'sawtooth', lp: 400 }); }

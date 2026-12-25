@@ -6,39 +6,55 @@ const $ = id => document.getElementById(id), fl = (f, z = 18, c = '') => art('ic
 const svg = d => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
 const BACK = svg('<path d="M14 5l-7 7 7 7"/>'), OK = svg('<path d="M5 13l5 5L19 7"/>');
 const LOCK = '<svg class="i" style="width:20px;height:20px" viewBox="0 0 24 24" role="img" aria-label="未開放"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/></svg>';
+const GEAR = '<svg class="i gear" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6" fill="#ffc530"/><circle cx="8" cy="17" r="2.6" fill="#ffc530"/></svg>';
+const HORN = '<path d="M4 9.5h3.5L13 5v14l-5.5-4.5H4z" fill="currentColor"/>', SND = svg(HORN + '<path d="M16.5 9a4.5 4.5 0 010 6M19 6.5a8 8 0 010 11"/>'), HUSH = svg(HORN + '<path d="M17 9.5l5 5M22 9.5l-5 5"/>');
 const starRow = (n, z = 22, hot) => [0, 1, 2].map(i => art('icon:star' + (i < n ? '' : ':1'), z)).join('') + (hot ? art('icon:spicy', z) : '');
+
+/* 開場教學的五頁。show 是上面會動的畫面，b 是下面的說明 */
+const GSTALL = ['boba', 'cutlet', 'ice'], tool = (a, n, x) => `<div class="tl3">${a}<b>${n}</b><small>${x}</small></div>`;
+const GUIDE = [
+  { t: '把餓鬼餵飽', show: (A, w, h) => NM.demo('goal', w, h), b: () => '<p>餓鬼會一路走向供桌，攤位自動餵牠們。<b>吃飽就付錢回家</b>，沒吃飽就偷供品。供品被偷光就輸了。</p>' },
+  { t: '點攤位，再點格子', show: (A, w, h) => `${NM.demo('place', w, h)}<div class="few mini">${['boba', 'cutlet'].map(t => { const s = STALLS[t]; return `<div class="card f-${s.fl}"><span class="pic">${art('food:' + t, 44)}${fl(s.fl, 20, 'fl')}</span><span class="nm">${s.short}</span><span class="ro">${s.role}</span><span class="hw">${s.how}</span></div>`; }).join('')}</div>${NM.HANDSVG('fing')}`, b: () => '<p>也可以<b>按住攤位直接拖過去</b>。選好之後，畫面會寫出它的效果，還有那一格好不好。</p>' },
+  { t: '每一攤的專長都不同', auto: 1, show: (A, w, h) => NM.demo(A.gst, w, h), b: A => `<div class="tabs" role="tablist">${GSTALL.map(t => `<button role="tab" aria-selected="${A.gst === t}" data-act="gtab" data-v="${t}">${STALLS[t].short}<small>${STALLS[t].role}</small></button>`).join('')}</div><p id="ghow"><b>${STALLS[A.gst].name}</b>：${STALLS[A.gst].how}</p>` },
+  { t: '看頭上的小圖，餵牠愛吃的', show: (A, w, h) => NM.demo('taste', w, h), b: () => `<p class="tagline">${['sweet', 'salty', 'spicy', 'icy'].map(NM.chip).join(' ')}</p><p>餵對口味<b>多飽五成</b>。同一位客人連續吃到<b>兩種口味</b>，還會起反應，效果更強。</p>` },
+  { t: '賺了錢就升級，太擠就救急', show: (A, w, h) => NM.demo('grow', w, h), b: () => `<p>點一下擺好的攤位就能<b>升級</b>。人太多時，用這三個按鈕：</p><div class="tools3">${tool(art('bust:ama', 40), '塞飯', '塞飽阿嬤身邊的客人')}${tool(art('icon:crack', 40), '鞭炮', '炸暈一整圈客人')}${tool(art('icon:extra', 40), '加菜', '一台攤車出手變快')}</div>` },
+];
 
 class App {
   constructor() {
-    this.root = $('app'); this.snd = new NM.Sound(); this.modalOpen = false; this.scr = ''; this.calm = !!(root.matchMedia && root.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    this.root = $('app'); this.snd = new NM.Sound(); this.modalOpen = false; this.demos = []; this.gated = true; this.scr = ''; this.calm = !!(root.matchMedia && root.matchMedia('(prefers-reduced-motion: reduce)').matches);
     const d = S.load(); this.snd.volume(d.set.music, d.set.sfx); this.poster = new NM.Poster($('poster')); this.battle = new NM.Battle(this);
-    this.root.addEventListener('pointerdown', () => this.snd.unlock(), true); this.root.addEventListener('keydown', () => this.snd.unlock(), true);
-    this.root.addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (b && !b.disabled) this.act(b.dataset.act, b.dataset.v, b); });
+    this.snd.mute = !!d.set.mute; this.snd.listen();
+    this.root.addEventListener('click', e => { if (this.gated && this.scr === 'home') return this.enter(); const b = e.target.closest('[data-act]'); if (b && !b.disabled) this.act(b.dataset.act, b.dataset.v, b); });
+    document.addEventListener('keydown', e => { if (!e.ctrlKey && !e.metaKey && !e.altKey) this.root.classList.add('kb'); }, true); document.addEventListener('pointerdown', () => this.root.classList.remove('kb'), true);
+    document.addEventListener('keydown', e => { if (this.gated && this.scr === 'home' && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.stopImmediatePropagation(); return this.enter(); } if (this.gthen === undefined || !this.modalOpen) return; const k = e.key; if (k === 'ArrowRight') this.turn(1); else if (k === 'ArrowLeft') this.turn(-1); else if (k === 'Escape') this.guideEnd(true); else return; e.preventDefault(); e.stopImmediatePropagation(); });
     document.addEventListener('keydown', e => { if (e.key === 'Escape' && this.modalOpen && !this.sticky) { this.act('close'); e.stopPropagation(); } });
     document.addEventListener('visibilitychange', () => { if (document.hidden && this.battle.game && !this.modalOpen && !this.battle.over && this.battle.game.phase === 'wave') this.pause(this.battle); });
     new ResizeObserver(() => this.resize()).observe(this.root); this.resize();
   }
   /* 帳號裡有更新的進度：不打斷正在玩的人，回到封面才換 */
-  pulled(far) { if (this.scr === 'battle') { this.far = far; return; } S.replace(far); this.snd.volume(S.d.set.music, S.d.set.sfx); this.far = null; if (this.scr !== 'home' || this.modalOpen) this.toast('已接上帳號裡的進度', 1); this.home(); }
+  pulled(far) { if (this.scr === 'battle' || this.gthen !== undefined) { this.far = far; return; } S.replace(far); this.snd.volume(S.d.set.music, S.d.set.sfx); this.far = null; if (this.scr !== 'home' || this.modalOpen) this.toast('已接上帳號裡的進度', 1); this.home(); }
   fx() { return S.d.set.fx && !this.calm; }
   resize() {
-    const W = this.root.clientWidth, H = this.root.clientHeight; if (!W || !H) return; const wide = W >= 820 && W / H > 1.12; this.root.classList.toggle('wide', wide); this.root.classList.toggle('short', wide && H < 640);
+    const W = this.root.clientWidth, H = this.root.clientHeight; if (!W || !H) return; const wide = this.wide = W >= 820 && W / H > 1.12; this.root.classList.toggle('wide', wide); this.root.classList.toggle('short', wide && H < 640); this.turned = W > H && W < 820 && H < 480 && !!root.matchMedia && root.matchMedia('(pointer: coarse)').matches; $('turn').hidden = !this.turned;
     if (this.scr === 'home') this.homeLayout(); else if (this.scr === 'battle') { this.battle.layout(); this.battle.view.warm(); if (this.battle.slotKind || !this.battle.el.shelf.hidden) this.battle.slot(this.battle.slotKind); } else if (this.scr === 'map' && Math.abs(W - this.mapW) > 2) this.map();
   }
-  frame(dt) { if (this.scr === 'home') { if (!this.calm || !this.drawn) { this.poster.draw(dt); this.drawn = this.calm; } } else if (this.scr === 'battle') this.battle.frame(dt); }
+  frame(dt) { for (const d of this.demos) d.frame(dt); if (this.scr === 'home') { if (!this.calm || !this.drawn) { this.poster.draw(dt); this.drawn = this.calm; } } else if (this.scr === 'battle') this.battle.frame(dt); }
 
   /* ───────── 視窗與提示 ───────── */
   show(name) {
-    if (this.scr === 'battle' && name !== 'battle') { this.battle.end(); const t = this.root.querySelector('.toast'); if (t) t.remove(); } this.close(); this.scr = name; $('home').hidden = name !== 'home'; $('battle').hidden = name !== 'battle'; const p = $('pageScr'); p.hidden = name === 'home' || name === 'battle'; return p;
+    if (this.scr === 'battle' && name !== 'battle') { this.battle.end(); const t = this.root.querySelector('.toast'); if (t) t.remove(); } this.close(); this.demos = []; this.scr = name; $('home').hidden = name !== 'home'; $('battle').hidden = name !== 'battle'; const p = $('pageScr'); p.hidden = name === 'home' || name === 'battle'; return p;
   }
   modal(html, o = {}) {
-    this.close(true); const v = document.createElement('div'); v.className = 'veil'; v.innerHTML = `<div class="box${o.lg ? ' lg' : ''}" role="dialog" aria-modal="true">${html}</div>`; this.root.appendChild(v); this.veil = v; this.modalOpen = true; this.sticky = !!o.sticky; NM.paintArt(v);
+    this.close(true); const v = document.createElement('div'); v.className = 'veil'; v.innerHTML = `<div class="box${o.lg ? ' lg' : ''}" role="dialog" aria-modal="true">${html}</div>`; this.root.appendChild(v); this.veil = v; this.modalOpen = true; this.sticky = !!o.sticky; NM.paintArt(v); this.play(v);
     v.addEventListener('click', e => { if (e.target === v && !o.sticky) this.act('close'); }); const f = v.querySelector('button'); if (f) f.focus({ preventScroll: true }); return v;
   }
-  close() { if (this.veil) { this.veil.remove(); this.veil = null; } this.modalOpen = false; this.sticky = false; }
+  close() { if (this.veil) { this.veil.remove(); this.veil = null; this.demos = this.demos.filter(d => d.cv.isConnected); } this.modalOpen = false; this.sticky = false; }
+  /* 把畫面裡的示範都動起來 */
+  play(el) { this.demos = this.demos.filter(d => d.cv.isConnected).concat(NM.playDemos(el, { fx: this.fx() })); }
   toast(t, good) { const o = this.root.querySelector('.toast'); if (o) o.remove(); const e = document.createElement('div'); e.className = 'toast' + (good ? ' good' : ''); e.setAttribute('role', 'status'); e.textContent = t; this.root.appendChild(e); clearTimeout(this._tt); this._tt = setTimeout(() => e.remove(), good ? 2400 : 1700); }
   page(title, body, o = {}) {
-    const p = this.show(o.name || 'page'); p.innerHTML = `<header class="bar"><button class="ib" data-act="${o.back || 'home'}" aria-label="返回">${BACK}</button><h2>${title}</h2><span class="sp"></span>${o.right || ''}</header><div class="page${o.foot ? ' has-foot' : ''}" id="pg">${o.raw ? body : `<div class="in">${body}</div>`}</div>${o.foot ? `<div class="foot"><div class="in">${o.foot}</div></div>` : ''}`; NM.paintArt(p); return p;
+    const p = this.show(o.name || 'page'); p.innerHTML = `<header class="bar"><button class="ib" data-act="${o.back || 'home'}" aria-label="返回">${BACK}</button><h2>${title}</h2><span class="sp"></span>${o.right || ''}</header><div class="page${o.foot ? ' has-foot' : ''}" id="pg">${o.raw ? body : `<div class="in">${body}</div>`}</div>${o.foot ? `<div class="foot"><div class="in">${o.foot}</div></div>` : ''}`; NM.paintArt(p); this.play(p); return p;
   }
   purse() { return `<div class="pill">${art('icon:token', 30)}<b>${S.d.tokens}</b></div>`; }
   starPill(n) { return `<div class="pill">${art('icon:star', 30)}<b>${n}</b></div>`; }
@@ -47,6 +63,9 @@ class App {
     const d = S.d, tap = () => this.snd.play('tap');
     switch (a) {
       case 'close': this.snd.play('back'); this.close(); if (this.onClose) { const f = this.onClose; this.onClose = null; f(); } return;
+      case 'enter': return this.enter(); case 'sound': return this.sound(!d.set.mute, el); case 'guide': tap(); return this.guide(); case 'gnext': return this.turn(1); case 'gprev': return this.turn(-1); case 'gskip': return this.guideEnd(true); case 'gtab': tap(); return this.guideStall(v, true);
+      case 'fork': { tap(); const back = this.helpUp; return this.forkInfo(+v || 2, back ? () => this.helpBox(back) : null); }
+      case 'help': tap(); return this.help(); case 'phelp': tap(); return this.helpBox(() => this.pause(this.battle)); case 'sinfo': { tap(); const back = this.helpUp; return this.stallInfo(v, back ? () => this.helpBox(back) : null); }
       case 'home': this.snd.play('back'); return this.home(); case 'map': tap(); return this.map(); case 'prep': tap(); return this.prep(+v);
       case 'resume': tap(); return this.resume(); case 'daily': tap(); return S.dailyOpen() ? this.daily() : this.toast('先過第一關 1-1'); case 'endless': tap(); return S.endless() ? this.endless() : this.toast('過了 1-3 就會開放');
       case 'perks': tap(); return this.perks(); case 'codex': tap(); return this.codex(v || 'foe'); case 'shop': tap(); return this.shop(v || 'skin'); case 'settings': tap(); return this.settings();
@@ -61,12 +80,20 @@ class App {
 
   /* ───────── 封面 ───────── */
   home() {
-    this.show('home'); if (this.far) { const f = this.far; this.far = null; if (S.newer(f, S.d)) S.replace(f); } const d = S.d, r = d.run, first = !d.stars['1-1'] && !r, free = S.free(); this.snd.scene('menu', 0); this.drawn = false;
+    this.show('home'); if (this.far) { const f = this.far, g = S.d.tut.guide; this.far = null; if (S.newer(f, S.d)) S.replace(f); if (g) S.d.tut.guide = g; } const d = S.d, r = d.run, first = !d.stars['1-1'] && !r, free = S.free(); this.snd.scene('menu', 0); this.drawn = false;
     const where = r ? r.mode.k === 'endless' ? '不夜城' : r.mode.k === 'daily' ? '今日特餐' : r.g.o.stage + ' ' + NM.stageById(r.g.o.stage).name : '', doneToday = d.daily.date === S.today() && d.daily.done;
-    $('homeIn').innerHTML = (r ? `<button class="btn big" data-act="resume"><span>繼續營業<small style="display:block;font-size:14px">${where}，第 ${r.g.wave + 1} 波</small></span></button>` : `<button class="btn big" data-act="${first ? 'prep' : 'map'}" data-v="0">開始營業</button>`)
+    /* 手機規定要先點一下才能出聲，所以先放一張封面，點下去就有音樂 */
+    $('home').classList.toggle('gate', this.gated); if (this.gated) $('homeIn').innerHTML = `<button class="btn big" data-act="enter">點一下開始</button><p class="hear">${d.set.mute ? HUSH + '目前是靜音，等一下可以打開' : SND + '有音樂，記得開聲音'}</p>`;
+    else $('homeIn').innerHTML = `<div class="top1">` + (r ? `<button class="btn big" data-act="resume"><span>繼續營業<small style="display:block;font-size:14px">${where}，第 ${r.g.wave + 1} 波</small></span></button>` : `<button class="btn big" data-act="${first ? 'prep' : 'map'}" data-v="0">開始營業</button>`) + this.horn() + '</div>'
       + `<div class="two">${r ? '<button class="btn paper sm" data-act="map">關卡地圖</button>' : `<button class="btn paper sm" data-act="endless">不夜城${S.endless() ? '' : LOCK}</button>`}<button class="btn paper sm${S.dailyOpen() && !doneToday ? ' dot' : ''}" data-act="daily">今日特餐</button></div>`
-      + `<nav class="dock"><button data-act="perks"${free > 0 ? ' class="dot"' : ''}>${art('icon:star', 34)}自治會</button><button data-act="codex">${art('foe:gho', 34)}圖鑑</button><button data-act="shop"${S.passReady() ? ' class="dot"' : ''}>${art('icon:token', 34)}商店</button><button data-act="settings">${art('hero:ama', 34)}設定</button></nav>`;
+      + `<nav class="dock"><button data-act="help"${d.tut.help || first ? '' : ' class="dot"'}>${art('bust:ama', 34)}玩法</button><button data-act="perks"${free > 0 ? ' class="dot"' : ''}>${art('icon:star', 34)}自治會</button><button data-act="codex">${art('foe:gho', 34)}圖鑑</button><button data-act="shop"${S.passReady() ? ' class="dot"' : ''}>${art('icon:token', 34)}商店</button><button data-act="settings">${GEAR}設定</button></nav>`;
     NM.paintArt($('homeIn')); this.homeLayout();
+  }
+  enter() { if (!this.gated) return; this.gated = false; this.snd.cue('wave'); this.home(); if (!S.d.tut.guide) { const d = S.d; return this.guide(!d.stars['1-1'] && !d.run ? () => this.prep(0) : null); } const b = $('homeIn').querySelector('button'); if (b) b.focus({ preventScroll: true }); }
+  /* 聲音開關：封面、暫停、設定都有 */
+  horn() { const m = S.d.set.mute; return `<button class="btn paper horn" data-act="sound" aria-pressed="${!m}" aria-label="${m ? '打開聲音' : '關掉聲音'}">${m ? HUSH : SND}</button>`; }
+  sound(mute, el) {
+    S.d.set.mute = mute; S.soon(); this.snd.setMute(mute); if (!mute) this.snd.cue('tap'); if (el && el.classList.contains('horn')) { const o = document.createElement('div'); o.innerHTML = this.horn(); el.replaceWith(o.firstChild); $('homeIn').querySelector('.horn').focus({ preventScroll: true }); } for (const s of this.root.querySelectorAll('[data-act=sound][role=switch]')) s.setAttribute('aria-checked', !mute);
   }
   homeLayout() { const W = this.root.clientWidth, H = this.root.clientHeight, h = $('homePanel').offsetHeight; this.poster.layout(W, H, H - h); this.drawn = false; if (this.calm) this.poster.draw(0); }
 
@@ -87,15 +114,18 @@ class App {
     const body = [];
     if (mode.k === 'daily') body.push(`<div class="note hot"><b>${st.id} ${st.name}</b>，所有攤位開放，自治會加成不算。${d.daily.date === mode.date && d.daily.done ? '今天已經領過獎了，再玩只拿 10 枚代幣。' : `過關拿 ${mode.reward} 枚代幣。`}</div><div class="list" style="margin-top:9px">${P.mods.map(m => `<div class="item"><div class="tx"><b>${m.name}</b><br>${m.desc}</div></div>`).join('')}</div>`);
     if (mode.k === 'endless') body.push(`<div class="note hot">妖怪越來越餓，看你撐到第幾波。每 10 波來一位頭目。${d.best ? `最佳紀錄：第 ${d.best} 波。` : ''}</div>`);
-    for (const t of fresh) { const s = STALLS[t]; body.push(`<div class="item" style="background:#ffe08a">${art('stall:' + t + ':1', 68, 84)}<div class="tx"><span class="tag">新攤位</span> <b>${s.name}</b> ${s.fl ? fl(s.fl, 20) : ''}<br>${s.desc}</div></div>`); }
+    for (const t of fresh) { const s = STALLS[t]; body.push(`<div class="item" style="background:#ffe08a">${art('stall:' + t + ':1', 60, 76)}<div class="tx"><span class="tag">新攤位</span> <b>${s.name}</b> ${NM.chip(s.fl)} ${NM.roleChip(t)}<br>${s.how}</div></div><div class="show" style="margin:8px 0 10px">${NM.demo(t, Math.min(760, this.root.clientWidth - 24) - 5, 150)}</div>`); }
     if (st.hint && mode.k !== 'endless') body.push(`<div class="note" style="margin-top:9px">${st.hint}</div>`);
+    const forks = Math.max(...Object.values(st.edges).map(e => (e.next || []).length)); if (forks > 1) body.push(`<button class="item go" style="margin-top:9px;width:100%" data-act="fork" data-v="${forks}">${art('foe:mky', 46)}<span class="tx"><b>這張地圖有${forks > 2 ? '三' : '兩'}條路</b><br>客人會走哪一條？點這裡看示範。</span>${NM.PLAYICON}</button>`);
     if (types.length) body.push(`<div class="lbl">今晚的客人 <small>角落是愛吃的口味</small></div><div class="guests">${types.map(t => `<button class="guest" data-act="guest" data-v="${t}">${art('foe:' + t, 56)}${FOES[t].name}${FOES[t].love ? `<span class="lv">${fl(FOES[t].love, 22)}</span>` : ''}</button>`).join('')}</div>`);
-    body.push(`<div class="lbl">帶哪些攤位 <small>${picks.length}/6</small></div><div class="picks">${NM.STALL_ORDER.map(t => { const s = STALLS[t], ok = pool.includes(t), on = picks.includes(t); return ok ? `<button class="pickc${on ? ' on' : ''}" data-act="stall" data-v="${t}" aria-pressed="${on}">${on ? `<span class="ok">${OK}</span>` : ''}${s.fl ? fl(s.fl, 24, 'fl') : ''}${art('food:' + t, 54)}<b>${s.name}</b><small>${s.role}</small></button>` : `<div class="pickc lock">${art('food:' + t, 54, 54, 'dim')}<b>${s.name}</b><small>${STAGES.find(q => q.unlock.includes(t)).id} 開放</small></div>`; }).join('')}</div>`);
+    body.push(`<div class="lbl">帶哪些攤位 <small>${picks.length}/6</small></div><div class="picks">${NM.STALL_ORDER.map(t => { const s = STALLS[t], ok = pool.includes(t), on = picks.includes(t); return ok ? `<button class="pickc${on ? ' on' : ''}" data-act="stall" data-v="${t}" aria-pressed="${on}">${on ? `<span class="ok">${OK}</span>` : ''}${s.fl ? fl(s.fl, 24, 'fl') : ''}${art('food:' + t, 54)}<b>${s.name}</b>${NM.roleChip(t)}</button>` : `<div class="pickc lock">${art('food:' + t, 54, 54, 'dim')}<b>${s.name}</b><small>${STAGES.find(q => q.unlock.includes(t)).id} 開放</small></div>`; }).join('')}</div>${this.pickNote()}`);
     body.push(`<div class="lbl">英雄</div>${noHero ? '<div class="note">今天英雄排休。</div>' : `<div class="picks">${NM.HERO_ORDER.map(h => { const o = HEROES[h], ok = S.hero(h) || mode.k === 'daily', on = d.hero === h; return `<button class="pickc${on ? ' on' : ''}${ok ? '' : ' lock'}" data-act="hero" data-v="${h}" aria-pressed="${on}">${on ? `<span class="ok">${OK}</span>` : ''}${art('hero:' + h, 72)}<b>${o.name}</b><small>${ok ? o.skill : o.unlock + ' 顆星開放'}</small></button>`; }).join('')}</div><div class="note" style="margin-top:9px"><b>${HEROES[d.hero].skill}</b>：${HEROES[d.hero].skillDesc}<br>${HEROES[d.hero].passive}</div>`}`);
     if (mode.k === 'stage') body.push(`<div class="lbl">辣度</div><div class="seg">${NM.SPICE.map(s => `<button data-act="spice" data-v="${s.id}" aria-pressed="${d.diff === s.id}">${s.name}<small>${['妖怪好餵', '標準口味', '多拿 1 顆星'][s.id]}</small></button>`).join('')}</div>`);
     this.page(title, body.join(''), { name: 'prep', back: mode.k === 'stage' ? 'map' : 'home', right: mode.k === 'stage' ? this.starPill(S.stars()) : '', foot: `<button class="btn big wide" data-act="go">開始擺攤</button>` }); $('pg').scrollTop = top;
   }
-  toggleStall(t) { const L = this.plan.picks, i = L.indexOf(t); if (i >= 0) { if (L.length <= 1) return this.toast('至少帶一攤'); L.splice(i, 1); } else { if (L.length >= 6) { this.snd.play('no'); return this.toast('最多帶 6 攤，先取消一攤'); } L.push(t); } L.sort((a, b) => NM.STALL_ORDER.indexOf(a) - NM.STALL_ORDER.indexOf(b)); this.snd.play('tap'); this.prepDraw(); }
+  /* 剛點的那一攤是做什麼的 */
+  pickNote() { const t = this.plan.look, s = t && STALLS[t]; return s ? `<div class="item f-${s.fl || 'none'} looked"><div class="tx"><b>${s.name}</b> ${NM.chip(s.fl)} ${NM.roleChip(t)}<br>${s.how}</div><button class="ib" data-act="sinfo" data-v="${t}" aria-label="看${s.name}的示範">${NM.PLAYICON}<small>示範</small></button></div>` : '<div class="note" style="margin-top:9px">點一下攤位，這裡會說明它的效果。</div>'; }
+  toggleStall(t) { this.plan.look = t; const L = this.plan.picks, i = L.indexOf(t); if (i >= 0) { if (L.length <= 1) return this.toast('至少帶一攤'); L.splice(i, 1); } else { if (L.length >= 6) { this.snd.play('no'); return this.toast('最多帶 6 攤，先取消一攤'); } L.push(t); } L.sort((a, b) => NM.STALL_ORDER.indexOf(a) - NM.STALL_ORDER.indexOf(b)); this.snd.play('tap'); this.prepDraw(); }
   pickHero(h) { if (!S.hero(h) && this.plan.mode.k !== 'daily') { this.snd.play('no'); return this.toast(`${HEROES[h].unlock} 顆星就會來幫忙，現在 ${S.stars()} 顆`); } S.d.hero = h; S.soon(); this.snd.play('tap'); this.prepDraw(); }
   launch() {
     const P = this.plan, d = S.d, daily = P.mode.k === 'daily'; d.loadout = P.picks.slice(); S.soon(); this.snd.play('tap'); this.last = P;
@@ -108,10 +138,10 @@ class App {
   /* ───────── 暫停、輸贏 ───────── */
   pause(b) {
     b.paused = true; const g = b.game, d = S.d, C = Object.entries(g.cards); this.onClose = () => { b.paused = false; };
-    this.modal(`<h2>休息一下</h2>${b.mode.k === 'daily' ? `<p class="sub">${g.daily.map(m => m.name + '：' + m.desc).join('<br>')}</p>` : ''}${C.length ? `<div class="note" style="margin-top:12px"><b>這局的秘方</b><br>${C.map(([id, n]) => { const c = NM.CARDS.find(q => q.id === id); return `${c.name}${n > 1 ? ` ×${n}` : ''}：${c.desc}`; }).join('<br>')}</div>` : ''}<div class="set" style="margin-top:8px">${this.vols()}<div class="row"><span>自動開門</span><button class="sw" role="switch" aria-label="自動開門" aria-checked="${d.set.auto}" data-act="sw" data-v="auto"></button></div></div><div class="stack"><button class="btn wide" data-act="rs">繼續營業</button><div class="two"><button class="btn paper sm" data-act="retry">重新開始</button><button class="btn paper sm" data-act="quit">離開</button></div><p class="sub" style="font-size:14px">離開後，可以從這一波開始前繼續。</p></div>`); this.bindVols(this.veil);
+    this.modal(`<h2>休息一下</h2>${b.mode.k === 'daily' ? `<p class="sub">${g.daily.map(m => m.name + '：' + m.desc).join('<br>')}</p>` : ''}${C.length ? `<div class="note" style="margin-top:12px"><b>這局的秘方</b><br>${C.map(([id, n]) => { const c = NM.CARDS.find(q => q.id === id); return `${c.name}${n > 1 ? ` ×${n}` : ''}：${c.desc}`; }).join('<br>')}</div>` : ''}<div class="set" style="margin-top:8px">${this.vols()}<div class="row"><span>自動開門</span><button class="sw" role="switch" aria-label="自動開門" aria-checked="${d.set.auto}" data-act="sw" data-v="auto"></button></div></div><div class="stack"><button class="btn wide" data-act="rs">繼續營業</button><button class="btn paper sm wide" data-act="phelp">玩法說明</button><div class="two"><button class="btn paper sm" data-act="retry">重新開始</button><button class="btn paper sm" data-act="quit">離開</button></div><p class="sub" style="font-size:14px">離開後，可以從這一波開始前繼續。</p></div>`); this.bindVols(this.veil);
   }
-  vols() { const s = S.d.set; return `<label class="row"><span>音樂</span><input type="range" min="0" max="1" step="0.05" value="${s.music}" data-vol="music"></label><label class="row"><span>音效</span><input type="range" min="0" max="1" step="0.05" value="${s.sfx}" data-vol="sfx"></label>`; }
-  bindVols(el) { el.querySelectorAll('[data-vol]').forEach(i => { i.oninput = () => { S.d.set[i.dataset.vol] = +i.value; this.snd.volume(S.d.set.music, S.d.set.sfx); S.soon(); }; i.onchange = () => i.dataset.vol === 'sfx' && this.snd.play('fed', 5); }); }
+  vols() { const s = S.d.set; return `<div class="row"><span>聲音</span><button class="sw" role="switch" aria-label="聲音" aria-checked="${!s.mute}" data-act="sound"></button></div><label class="row"><span>音樂</span><input type="range" min="0" max="1" step="0.05" value="${s.music}" data-vol="music"></label><label class="row"><span>音效</span><input type="range" min="0" max="1" step="0.05" value="${s.sfx}" data-vol="sfx"></label>`; }
+  bindVols(el) { el.querySelectorAll('[data-vol]').forEach(i => { i.oninput = () => { if (S.d.set.mute) this.sound(false); S.d.set[i.dataset.vol] = +i.value; this.snd.volume(S.d.set.music, S.d.set.sfx); S.soon(); }; i.onchange = () => i.dataset.vol === 'sfx' && this.snd.play('fed', 5); }); }
   result(b, stars) {
     const g = b.game, d = S.d, m = b.mode, id = g.stage.id, news = []; b.bank(); let tok = 0; const before = S.stars();
     if (m.k === 'stage') { const old = d.stars[id] | 0, hot = g.diff.id === 2 && !d.hot[id]; tok = Math.round((12 + m.i * 4) * g.diff.token) + Math.max(0, stars - old) * 15 + (hot ? 30 : 0); d.stars[id] = Math.max(old, stars); if (hot) d.hot[id] = 1; const nx = STAGES[m.i + 1]; if (!old && nx && nx.unlock[0]) news.push(`${art('stall:' + nx.unlock[0] + ':1', 46, 56)}<span>下一關到貨：<b>${STALLS[nx.unlock[0]].name}</b></span>`); if (!old && id === '1-1') news.push(`${art('icon:star', 40)}<span>星星可以到<b>自治會</b>換永久加成</span>`); if (!old && id === '1-3') news.push(`${art('icon:extra', 40)}<span><b>不夜城</b>開放：看你能撐幾波</span>`); }
@@ -138,12 +168,52 @@ class App {
   codex(tab) {
     const d = S.d, seen = t => d.seen[t] || d.known[t] || d.all, tabs = [['foe', '妖怪'], ['stall', '攤位'], ['mix', '套餐'], ['card', '秘方']], t = tabs.map(([k, n]) => `<button role="tab" aria-selected="${k === tab}" data-act="codex" data-v="${k}">${n}</button>`).join(''); let b = '';
     if (tab === 'foe') b = `<div class="gridf">${NM.FOE_ORDER.map(f => seen(f) ? `<button class="cell" data-act="foe" data-v="${f}">${art('foe:' + f, 72)}<b>${FOES[f].name}</b></button>` : `<div class="cell off">${art(`foe:${f}:x`, 72)}<b>還沒遇過</b></div>`).join('')}</div>`;
-    if (tab === 'stall') b = `<div class="list">${NM.STALL_ORDER.map(k => { const s = STALLS[k]; return `<div class="item" style="align-items:flex-start">${art('stall:' + k + ':3', 72, 92)}<div class="tx"><b>${s.name}</b> ${s.fl ? fl(s.fl, 20) : ''} <span class="tag g">${s.role}</span><br>${s.desc}<br><span class="tag">招牌</span> <b style="font-size:15px">${s.spec[0].name}</b>：${s.spec[0].desc}<br><span class="tag b">招牌</span> <b style="font-size:15px">${s.spec[1].name}</b>：${s.spec[1].desc}</div></div>`; }).join('')}</div>`;
+    if (tab === 'stall') b = `<div class="list">${NM.STALL_ORDER.map(k => { const s = STALLS[k]; return `<div class="item" style="align-items:flex-start">${art('stall:' + k + ':3', 72, 92)}<div class="tx"><b>${s.name}</b> ${NM.chip(s.fl)} ${NM.roleChip(k)}<br>${s.how}<br><button class="btn paper sm" style="margin:6px 0 8px" data-act="sinfo" data-v="${k}">${NM.PLAYICON}看示範</button><br><span class="tag">招牌</span> <b style="font-size:15px">${s.spec[0].name}</b>：${s.spec[0].desc}<br><span class="tag b">招牌</span> <b style="font-size:15px">${s.spec[1].name}</b>：${s.spec[1].desc}</div></div>`; }).join('')}</div>`;
     if (tab === 'mix') { const n = Object.keys(NM.SECRETS).filter(k => d.found[k]).length; b = `<div class="note">同一隻妖怪在 3.5 秒內吃到兩種口味，就會起反應。</div><div class="list" style="margin-top:10px">${Object.entries(NM.REACTIONS).map(([k, r]) => { const [x, y] = k.split('+'); return `<div class="item"><span class="combo">${fl(x, 38)}${fl(y, 38)}</span><div class="tx"><b>${r.name}</b><br>${r.desc}</div></div>`; }).join('')}</div><div class="lbl">隱藏菜單 <small>指定兩種攤位，效果 1.7 倍，已發現 ${n}/10</small></div><div class="list">${Object.entries(NM.SECRETS).map(([k, r]) => { const [x, y] = k.split('+'); return d.found[k] || d.all ? `<div class="item"><span class="combo">${art('food:' + x, 40)}${art('food:' + y, 40)}</span><div class="tx"><b>${r.name}</b><br>${r.desc}</div></div>` : `<div class="item" style="background:#e6d5b8"><span class="combo">${art('food:' + x, 40)}<b style="font-size:26px;width:40px;text-align:center">？</b></span><div class="tx"><b>？？？</b><br>跟哪一攤搭呢？</div></div>`; }).join('')}</div>`; }
     if (tab === 'card') b = `<div class="note">每 3 波挑一張，只在那一局有效。</div><div class="list" style="margin-top:10px">${NM.CARDS.slice().sort((x, y) => y.r - x.r).map(c => `<div class="item"><div class="tx"><b>${c.name}</b> <span class="tag ${['', 'g', 'b', ''][c.r]}">${['', '普通', '稀有', '傳說'][c.r]}</span><br>${c.desc}${c.max > 1 ? `，最多 ${c.max} 張` : ''}</div></div>`).join('')}</div>`;
     const top = this.scr === 'codex' && this.cTab === tab ? $('pg').scrollTop : 0; this.cTab = tab; this.page('圖鑑', `<div class="tabs" role="tablist">${t}</div>${b}`, { name: 'codex' }); $('pg').scrollTop = top;
   }
   foeInfo(t) { const D = FOES[t], lv = v => '●'.repeat(v) + '○'.repeat(5 - v), hp = D.boss ? 5 : D.hp < 70 ? 1 : D.hp < 170 ? 2 : D.hp < 260 ? 3 : 4, sp = D.spd < .65 ? 1 : D.spd < .9 ? 2 : D.spd < 1.1 ? 3 : D.spd < 1.4 ? 4 : 5; this.modal(`<div style="display:grid;justify-items:center">${art('foe:' + t + ':0', D.boss ? 170 : 130)}</div><h2>${D.name}</h2>${D.title ? `<p class="sub">${D.title}</p>` : ''}<p style="margin-top:8px">${D.desc}</p><div class="note" style="margin-top:12px">${NM.tastes(D).replace(/　/g, '<br>')}<br>胃口 ${lv(hp)}<br>腳程 ${lv(sp)}<br>沒吃飽會偷走 ${D.cost} 份供品</div><div class="stack"><button class="btn paper sm wide" data-act="close">關閉</button></div>`); }
+
+  /* ───────── 攤位說明 ───────── */
+  stallInfo(t, back) {
+    const s = STALLS[t], w = Math.min(430, this.root.clientWidth - 24) - 38 - 5, who = k => s.fl ? NM.FOE_ORDER.filter(f => FOES[f][k] === s.fl && (S.d.seen[f] || S.d.known[f] || S.d.all)) : [], love = who('love'), hate = who('hate'), row = (n, L) => L.length ? `<div class="row2"><span>${n}</span>${L.map(f => `<i>${art('foe:' + f, 34)}${FOES[f].name}</i>`).join('')}</div>` : '';
+    const mix = s.fl ? Object.entries(NM.REACTIONS).filter(([k]) => k.split('+').includes(s.fl)).map(([k, r]) => { const o = k.split('+').find(x => x !== s.fl); return `<div class="row2">${fl(s.fl, 22)}${fl(o, 22)}<span>配${FL[o].name}的：<b>${r.name}</b></span></div>`; }).join('') : ''; this.onClose = back || null;
+    this.modal(`<div class="show">${NM.demo(t, w, 158)}</div><h2 style="margin-top:9px">${s.name}</h2><p class="tagline">${NM.chip(s.fl)} ${NM.roleChip(t)}</p><p class="how">${s.how}</p><div class="gs f-${s.fl || 'none'}">${NM.gauge(t)}</div>${love.length || hate.length ? `<div class="note" style="margin-top:10px">${row('愛吃', love)}${row('討厭', hate)}</div>` : ''}${mix ? `<div class="note" style="margin-top:8px"><b>跟別的口味一起餵</b>${mix}</div>` : ''}<div class="note" style="margin-top:8px"><b>升到 4 級，選一道招牌</b>${s.spec.map(o => `<div class="sp2"><b>${o.name}</b>：${o.desc}</div>`).join('')}</div><div class="stack stick"><button class="btn wide" data-act="close">知道了</button></div>`);
+  }
+
+  /* 岔路怎麼走：第一次進到有岔路的地圖時自動出現，之後可以從玩法說明再看 */
+  forkInfo(n, back) {
+    S.d.tut.fork = 1; S.soon(); const w = Math.min(430, this.root.clientWidth - 24) - 43, h = Math.max(150, Math.min(236, this.root.clientHeight * .33)) | 0; this.onClose = back || null;
+    this.modal(`<div class="show">${NM.demo('fork', w, h)}${NM.HANDSVG('fing')}</div><h2 style="margin-top:9px">有${n > 2 ? '三' : '兩'}條路，客人走哪邊？</h2><ul class="ways"><li>客人習慣<b>走近路</b>。暗掉的那條，現在沒人走。</li><li>在暗的路旁邊擺牠<b>愛吃的口味</b>，牠就會<b>繞過去</b>。走得越久，吃得越多。</li><li>岔路口的<b>頭像</b>，就是接下來會走那邊的客人。</li></ul><p class="sub">小餓鬼不挑食，只有叫賣攤叫得動。</p><div class="stack stick"><button class="btn wide" data-act="close">知道了</button></div>`);
+  }
+
+  /* ───────── 開場教學：五頁，每頁一個會動的畫面 ───────── */
+  guide(then) { this.gthen = then || null; this.gp = 0; this.gst = 'boba'; this.guideDraw(); }
+  guideDraw() {
+    const W = Math.min(460, this.root.clientWidth - 24) - 35, H = this.root.clientHeight, G = GUIDE[this.gp], h = (Math.max(120, Math.min(200, H * .27)) | 0) + (this.wide && this.gp !== 1 ? 76 : 0), last = this.gp === GUIDE.length - 1, x = this.onClose; this.onClose = null;
+    const v = this.modal(`<div class="gtop"><span>${this.gp + 1}／${GUIDE.length}</span><button class="btn paper sm" data-act="gskip">${this.gthen ? '跳過' : '關閉'}</button></div><div class="show" id="gshow">${G.show(this, W, h)}</div><h2>${G.t}</h2><div class="gtx">${G.b(this)}</div><div class="gbot"><button class="btn paper" data-act="gprev"${this.gp ? '' : ' style="visibility:hidden"'} aria-label="上一頁">${BACK}</button><span class="dots" aria-hidden="true">${GUIDE.map((_, i) => `<i${i === this.gp ? ' class="on"' : ''}></i>`).join('')}</span><button class="btn" data-act="gnext">${last ? this.gthen ? '開始營業' : '知道了' : '下一頁'}</button></div>`, { sticky: true }); this.onClose = x; v.classList.add('guide');
+    const nx = v.querySelector('[data-act=gnext]'); nx.focus({ preventScroll: true }); clearInterval(this.gtm); if (G.auto) this.gtm = setInterval(() => { if (!v.isConnected) return clearInterval(this.gtm); const L = GSTALL; this.guideStall(L[(L.indexOf(this.gst) + 1) % L.length]); }, 5200);
+    let sx = null; v.addEventListener('pointerdown', e => { sx = e.target.closest('button') ? null : [e.clientX, e.clientY]; }); v.addEventListener('pointerup', e => { if (!sx) return; const dx = e.clientX - sx[0], dy = e.clientY - sx[1]; sx = null; if (Math.abs(dx) > 46 && Math.abs(dx) > Math.abs(dy) * 1.6) this.turn(dx < 0 ? 1 : -1); });
+  }
+  turn(n) { const p = this.gp + n; if (p < 0) return; if (p >= GUIDE.length) return this.guideEnd(); this.gp = p; this.snd.play('card'); this.guideDraw(); }
+  guideStall(t, hand) { this.gst = t; if (hand) clearInterval(this.gtm); const v = this.veil, s = STALLS[t], c = v && v.querySelector('#gshow canvas'); if (!c) return; c.dataset.demo = t; this.demos = this.demos.filter(d => d.cv !== c); this.play(v.querySelector('#gshow')); v.querySelectorAll('[data-act=gtab]').forEach(b => b.setAttribute('aria-selected', b.dataset.v === t)); v.querySelector('#ghow').innerHTML = `<b>${s.name}</b>：${s.how}`; }
+  guideEnd(skip) { clearInterval(this.gtm); S.d.tut.guide = 1; S.soon(); this.close(); const f = this.gthen; this.gthen = undefined; if (this.far) { this.snd.play('back'); this.home(); } else if (f && !(skip && this.scr === 'home')) { this.snd.play('tap'); f(); } else this.snd.play('back'); }
+
+  /* ───────── 玩法說明 ───────── */
+  help() { S.d.tut.help = 1; S.soon(); this.helpUp = null; this.page('玩法說明', `<button class="btn wide" data-act="guide">${NM.PLAYICON}看圖解教學</button>${this.helpBody()}`, { name: 'help' }); }
+  /* 玩到一半從暫停選單打開；關掉後回到原本的選單 */
+  helpBox(back) { this.helpUp = back; this.onClose = () => { this.helpUp = null; back(); }; this.modal(`<h2>玩法說明</h2>${this.helpBody()}<div class="stack stick"><button class="btn wide" data-act="close">回到暫停選單</button></div>`, { lg: true }); }
+  helpBody() {
+    const it = (a, h, x) => `<div class="item">${a}<div class="tx"><b>${h}</b><br>${x}</div></div>`, own = S.stalls();
+    return `<div class="lbl">怎樣算贏</div><div class="list">${it(art('icon:peach', 46), '守住供桌', '餓鬼會沿著路走向供桌。每波都餵飽就過關，供品被偷光就輸了。')}${it(art('foe:gho:1', 46), '肚子就是血條', '越鼓越飽。吃飽會付錢回家，錢拿來擺攤和升級。')}</div>
+      <div class="lbl">擺攤</div><div class="list">${it(art('stall:boba:1', 46, 56), '點攤位，再點格子', '也可以按住攤位直接拖過去。畫面會告訴你它的效果、範圍，還有那一格好不好。')}${it(art('stall:boba:3', 46, 56), '升級和收攤', '點一下擺好的攤位。升到 4 級可以選一道招牌菜。')}${it(art('stall:boba:2', 46, 56), '搬家和合併', '按住擺好的攤位，拖到別格就是搬家。兩台同款同級拖在一起，直接升一級。')}</div>
+      <div class="lbl">口味</div><div class="list">${it(`<span class="quad">${['sweet', 'salty', 'spicy', 'icy'].map(f => fl(f, 23)).join('')}</span>`, '看頭上的小圖', '那是客人愛吃的口味，餵對了多飽五成。給牠討厭的，只剩六成。')}${it(`<span class="quad">${fl('sweet', 30)}${fl('salty', 30)}</span>`, '兩種口味會起反應', '同一位客人連續吃到兩種口味，會多一個效果，例如甜配冰會凍住。圖鑑的「套餐」有完整清單。')}</div>
+      <div class="lbl">岔路</div><div class="list"><button class="item" data-act="fork">${art('foe:mky', 46)}<span class="tx"><b>為什麼只走其中一條路？</b><br>客人習慣走近路，暗掉的路沒人走。在旁邊擺牠愛吃的口味，牠就會繞過來。</span>${NM.PLAYICON}</button></div>
+      <div class="lbl">救急</div><div class="list">${it(art('bust:ama', 46), '阿嬤和其他英雄', '點路面，英雄就走過去幫忙。頭像亮了點一下，放一次絕招。')}${it(art('icon:crack', 46), NM.TOOLS.crack.name, NM.TOOLS.crack.how)}${it(art('icon:extra', 46), NM.TOOLS.extra.name, NM.TOOLS.extra.how)}</div>
+      <div class="lbl">攤位一覽 <small>點一下看示範</small></div><div class="list">${NM.STALL_ORDER.map(k => { const s = STALLS[k]; return own.includes(k) ? `<button class="item f-${s.fl || 'none'}" data-act="sinfo" data-v="${k}">${art('food:' + k, 46)}<span class="tx"><b>${s.name}</b> ${NM.chip(s.fl)} ${NM.roleChip(k)}<br>${s.how}</span>${NM.PLAYICON}</button>` : `<div class="item lock">${art('food:' + k, 46, 46, 'dim')}<div class="tx"><b>${s.name}</b><br>${STAGES.find(q => q.unlock.includes(k)).id} 開放</div></div>`; }).join('')}</div>
+      <div class="lbl">小技巧</div><div class="note">・轉彎的內側顧得到最多路，先擺那裡。<br>・甜、鹹、辣、冰至少帶兩種，反應才配得起來。<br>・下一波還沒來就按「提早開門」，會多給錢。<br>・過關拿星星，到自治會換永久加成。<br>・點路上的客人，可以看牠愛吃什麼。<br>・叫賣攤擺在遠路旁邊，不挑食的客人也會跟過來。</div>`;
+  }
 
   /* ───────── 商店（示範，沒有真的付款）───────── */
   shop(tab) {
