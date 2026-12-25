@@ -1,0 +1,72 @@
+/* 吃飽再走 — 存檔與長期進度
+ * 先存瀏覽器，再同步到玩家自己的帳號（claude 的 db，只有本人讀得到），換裝置能接著玩。
+ * 兩邊都抓不到也能玩，只是關掉就沒了。
+ */
+(function (root) {
+'use strict';
+const NM = root.NM, KEY = 'chibao.save.v1', S = NM.STAGES;
+const fresh = () => ({
+  v: 1, stars: {}, hot: {}, tokens: 0, fed: 0, seen: {}, found: {}, perks: {}, skins: ['classic'], skin: 'classic', pro: false, got: { free: 0, pro: 0 },
+  best: 0, daily: { date: '', done: false, best: 0 }, loadout: [], hero: 'ama', diff: 1, set: { music: .5, sfx: .8, fx: true, auto: false, speed: 1 }, tut: {}, known: {}, run: null, all: false, wins: 0, t: 0, epoch: 0,
+});
+/* 讀回來的資料逐欄補齊，舊存檔或壞檔都不會讓遊戲掛掉 */
+function clean(d) {
+  const o = fresh(); if (!d || typeof d !== 'object') return o;
+  for (const k in o) { const a = o[k], b = d[k]; if (b === undefined || b === null) continue; if (Array.isArray(a)) { if (Array.isArray(b)) o[k] = b; } else if (a && typeof a === 'object') { if (typeof b === 'object') o[k] = { ...a, ...b }; } else if (a === null || typeof a === typeof b) o[k] = b; }
+  o.skins = o.skins.filter(s => NM.SKINS[s]); if (!o.skins.includes('classic')) o.skins.unshift('classic'); if (!o.skins.includes(o.skin)) o.skin = 'classic'; o.loadout = o.loadout.filter(t => NM.STALLS[t]); if (!NM.HEROES[o.hero]) o.hero = 'ama'; if (![0, 1, 2].includes(o.diff)) o.diff = 1; return o;
+}
+const Save = {
+  d: fresh(), ok: true, doc: null, cloud: false, dirty: false, onpull: null,
+  load() { try { const s = root.localStorage.getItem(KEY); this.d = clean(s ? JSON.parse(s) : null); } catch (e) { this.ok = false; this.d = fresh(); } return this.d; },
+  put() { clearTimeout(this._t); this.d.t = Date.now(); this.dirty = true; try { root.localStorage.setItem(KEY, JSON.stringify(this.d)); } catch (e) { this.ok = false; } this.push(); },
+  soon() { clearTimeout(this._t); this._t = setTimeout(() => this.put(), 400); },
+  reset() { const set = this.d.set; this.d = fresh(); this.d.set = set; this.d.epoch = Date.now(); this.put(); this.push(true); },
+  replace(d) { this.d = clean(d); try { root.localStorage.setItem(KEY, JSON.stringify(this.d)); } catch (e) { this.ok = false; } }, clean,
+
+  /* ── 帳號同步 ──
+   * 兩份進度比較：先看誰比較晚按過「清空進度」，再看誰餵得多，最後看誰比較新。
+   * 第一次讀取成功之前絕對不寫，免得用空白進度蓋掉別台裝置的存檔。 */
+  newer(a, b) { for (const k of ['epoch', 'fed', 't']) { const x = a[k] || 0, y = b[k] || 0; if (x !== y) return x > y; } return false; },
+  async connect() {
+    try {
+      const c = root.claude; if (!c || !c.use) return; const [db, user] = await Promise.all([c.use('db'), c.use('user')]); if (!db || !user) return; const id = await user.id(); if (!id) return;
+      const doc = db.doc(`data/users/${id}/save`), snap = await doc.get(); if (snap.metadata && snap.metadata.fromCache) return;
+      this.doc = doc; this.cloud = true; const far = snap.exists ? clean(JSON.parse(snap.data().json)) : null; if (far && this.newer(far, this.d)) { if (this.onpull) this.onpull(far); else this.replace(far); } else if (!far || this.newer(this.d, far)) { this.dirty = true; this.push(true); }
+    } catch (e) { this.cloud = !!this.doc; }
+  },
+  /* 一次只寫一筆，兩次之間至少隔 6 秒 */
+  push(now) {
+    if (!this.doc || !this.dirty || this.busy) return; const wait = now ? 0 : Math.max(0, 6000 - (Date.now() - (this.sent || 0))); clearTimeout(this._p);
+    this._p = setTimeout(async () => { this.busy = true; this.dirty = false; this.sent = Date.now(); try { await this.doc.set({ json: JSON.stringify(this.d), t: this.d.t }); } catch (e) { this.dirty = true; this.fail = (this.fail | 0) + 1; if (this.fail > 5) { this.doc = null; this.cloud = false; } } this.busy = false; if (this.dirty) this.push(); }, wait);
+  },
+
+  /* ── 星星 ── 每關最多 3 顆，用大辣過關再加 1 顆 */
+  stars() { let n = 0; for (const s of S) n += (this.d.stars[s.id] | 0) + (this.d.hot[s.id] ? 1 : 0); return n; },
+  spent() { let n = 0; for (const p of NM.PERKS) for (let i = 0; i < (this.d.perks[p.id] | 0); i++) n += p.cost[i]; return n; },
+  free() { return this.stars() - this.spent(); },
+  open(i) { return this.d.all || i === 0 || !!this.d.stars[S[i - 1].id]; },
+  reach() { let k = 0; for (let i = 0; i < S.length; i++) if (this.open(i)) k = i; return k; },
+  stalls() { const u = []; for (let i = 0; i <= this.reach(); i++) u.push(...S[i].unlock); return u; },
+  hero(id) { return this.d.all || this.stars() >= NM.HEROES[id].unlock; },
+  endless() { return this.d.all || !!this.d.stars['1-3']; },
+  dailyOpen() { return this.d.all || !!this.d.stars['1-1']; },
+  /* 上次的配置 + 自動補滿 6 攤 */
+  loadout(pool = this.stalls(), must = []) { const L = [...new Set([...must, ...this.d.loadout.filter(t => pool.includes(t))])].slice(0, 6); for (const t of pool) if (L.length < 6 && !L.includes(t)) L.push(t); return NM.STALL_ORDER.filter(t => L.includes(t)); },
+
+  /* ── 通行證 ── */
+  passLv() { return Math.min(NM.PASS.tiers.length, Math.floor(this.d.fed / NM.PASS.per)); },
+  passReady() { const L = this.passLv(); return L > this.d.got.free || (this.d.pro && L > this.d.got.pro); },
+  claim() {
+    const L = this.passLv(), d = this.d, out = { tokens: 0, skins: [] }; for (const k of d.pro ? ['free', 'pro'] : ['free']) { for (let i = d.got[k]; i < L; i++) { const r = NM.PASS.tiers[i][k]; if (typeof r === 'number') out.tokens += r; else if (r && !d.skins.includes(r)) { d.skins.push(r); out.skins.push(r); } else if (r) out.tokens += 200; } d.got[k] = Math.max(d.got[k], L); }
+    d.tokens += out.tokens; this.put(); return out;
+  },
+
+  /* ── 今日特餐 ── 同一天每個人拿到一樣的關卡和條件 */
+  today() { const n = new Date(); return `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}-${String(n.getDate()).padStart(2, '0')}`; },
+  dailyPlan(date = this.today()) {
+    const seed = [...date].reduce((a, c) => Math.imul(a, 31) + c.charCodeAt(0) >>> 0, 7), r = new NM.RNG(seed); for (let i = 0; i < 5; i++) r.next(); const stage = S[2 + r.int(S.length - 3)], pool = NM.DAILY_MODS.slice(), a = pool.splice(r.int(pool.length), 1)[0], b = r.pick(pool.filter(m => !(a.id === 'nohero' && m.id === 'fragile')));
+    return { date, stage: stage.id, mods: [a, b], seed, reward: 60 + a.bonus + b.bonus };
+  },
+};
+NM.Save = Save;
+})(typeof window !== 'undefined' ? window : globalThis);

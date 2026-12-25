@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<title>吃飽再走</title>
+<meta name="description" content="台灣妖怪夜市塔防：擺攤把餓鬼餵飽，不用下載，點開就玩。">
+<meta property="og:type" content="website">
+<meta property="og:title" content="吃飽再走">
+<meta property="og:description" content="台灣妖怪夜市塔防：擺攤把餓鬼餵飽，不用下載，點開就玩。">
+<meta property="og:url" content="https://kuangc0912-boop.github.io/chibao-zaizou/">
+<meta property="og:image" content="https://kuangc0912-boop.github.io/chibao-zaizou/thumb.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:locale" content="zh_TW">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/png" href="icon.png">
+<link rel="apple-touch-icon" href="icon.png">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#e5412d">
+<link rel="stylesheet" href="css/font.css">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="app">
+  <section id="home" class="scr" hidden>
+    <canvas id="poster" role="img" aria-label="阿嬤站在夜市街上，屋頂後面有一隻很餓的饕餮，妖怪們排隊走過"></canvas>
+    <h1 style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)">吃飽再走：台灣妖怪夜市塔防</h1>
+    <div class="home-panel" id="homePanel"><div class="in" id="homeIn"></div></div>
+  </section>
+
+  <section id="battle" class="scr" hidden>
+    <canvas id="board" role="img" aria-label="夜市棋盤"></canvas>
+    <div class="hole" id="hole"></div>
+    <header class="hud">
+      <div class="pill" id="hLives" title="供品，被偷光就輸了"><canvas class="ar" data-art="icon:peach" style="width:30px;height:30px" aria-hidden="true"></canvas><b>20</b></div>
+      <div class="pill" id="hCoins" title="元"><canvas class="ar" data-art="icon:coin" style="width:30px;height:30px" aria-hidden="true"></canvas><b>0</b></div>
+      <div class="pill wave" id="hWave"></div>
+      <span class="sp"></span>
+      <button class="ib" id="bSpeed" aria-label="遊戲速度" title="速度（F）">1×</button>
+      <button class="ib" id="bPause" aria-label="暫停" title="暫停（P）"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14" stroke-width="5"/></svg></button>
+    </header>
+    <div class="bossbar" id="bossbar" hidden></div>
+    <button class="newfoe" id="newfoe" hidden></button>
+    <div class="banner" id="banner" aria-live="polite"></div>
+    <div class="tip" id="tip" role="status" hidden></div>
+    <div class="counter" id="counter">
+      <div class="side">
+        <div class="ctrl">
+          <button class="tool hero" id="bHero"></button>
+          <button class="tool" id="bCrack" aria-label="鞭炮：炸暈一圈妖怪" title="鞭炮（W）"><canvas class="ar" data-art="icon:crack" style="width:42px;height:42px" aria-hidden="true"></canvas><span class="cd"></span><span class="n"></span></button>
+          <button class="tool" id="bExtra" aria-label="加菜：一台攤車 6 秒內手速 2.4 倍" title="加菜（E）"><canvas class="ar" data-art="icon:extra" style="width:42px;height:42px" aria-hidden="true"></canvas><span class="cd"></span><span class="n"></span></button>
+          <button class="start" id="bStart" title="開門（空白鍵）"></button>
+        </div>
+        <div id="slot"></div>
+        <div class="info" id="info" hidden></div>
+      </div>
+      <div class="shelf" id="shelf"></div>
+    </div>
+    <svg class="hand" id="hand" viewBox="0 0 46 46" aria-hidden="true" hidden><path d="M14 3c3 0 5 2 5 5v11l2-1c3-1 5 0 6 2 3-1 5 0 6 2 4-1 7 1 7 5 0 9-3 15-12 16-8 1-12-3-16-9l-6-9c-2-4 2-6 5-4l3 3V8c0-3 0-5 0-5z" fill="#fff" stroke="#2b1a2e" stroke-width="3" stroke-linejoin="round"/></svg>
+  </section>
+
+  <section id="pageScr" class="scr" hidden></section>
+</div>
+<script src="js/data.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/art.js"></script>
+<script src="js/render.js"></script>
+<script src="js/scenes.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/save.js"></script>
+<script src="js/battle.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
