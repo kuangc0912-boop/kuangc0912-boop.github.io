@@ -274,7 +274,7 @@ svg.i { fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round
 .note.hot { background: #ffe08a; }
 .got { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border: 2.5px solid var(--ink); border-radius: 14px; background: var(--paper); }
 .toast { position: absolute; z-index: 30; left: 0; right: 0; width: fit-content; max-width: calc(100% - 24px); margin: 0 auto; top: calc(76px + var(--st)); padding: 7px 16px; border: 2.5px solid var(--ink); border-radius: 14px; background: var(--ink); color: #fff; font-size: 16px; line-height: 1.4; text-align: center; pointer-events: none; animation: rise .2s; }
-.hasboss:not([hidden]) ~ .toast { top: calc(85px + var(--st)); }
+#battle:not([hidden]) ~ .toast { top: calc(50px + var(--st)); padding: 3px 12px; font-size: 14.5px; line-height: 1.35; } /* 戰鬥中放在血條那一列，不蓋到地圖 */
 .toast.good { background: var(--sun); color: var(--ink); }
 
 /* ── 封面 ── */
