@@ -289,6 +289,7 @@ svg.i { fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round
 .gate .btn.big { min-height: 70px; font-size: 29px; animation: go 1.3s infinite; }
 .hear { display: flex; align-items: center; justify-content: center; gap: 6px; color: #fff4de; font-size: 16px; }
 .hear.sm { display: block; margin: 10px auto 0; font-size: 12px; line-height: 1.6; opacity: .9; text-align: center; }
+.hear.warn { background: #fff4de; color: #8a1f1a; border-radius: 12px; padding: 8px 12px; font-size: 14px; opacity: 1; }
 .hear svg { width: 22px; height: 22px; stroke-width: 2.4; }
 .dock { display: grid; grid-template-columns: repeat(5, 1fr); gap: 7px; }
 .dock .gear { width: 34px; height: 34px; padding: 3px; stroke-width: 2.2; }

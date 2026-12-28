@@ -73,7 +73,7 @@ class Battle {
       case 'item': case 'prop': case 'fix': this.used[e.t] = 1; this.hv.coins = null; if (g.phase === 'build') this.keep(); break;
       case 'crack': case 'skill': case 'hmove': case 'extra': this.used[e.t] = 1; break;
       case 'offer': this.cards(); this.keep(); break;
-      case 'won': this.over = true; this.save.run = null; setTimeout(() => this.game === g && this.app.result(this, e.stars), 1500); break;
+      case 'won': this.over = true; /* 進度等結算那一刻才清掉：這 1.5 秒內網頁被關，還能從這一波再打 */ setTimeout(() => this.game === g && this.app.result(this, e.stars), 1500); break;
       case 'lost': this.over = true; this.lastRun = this.save.run; this.save.run = null; this.bank(); setTimeout(() => this.game === g && this.app.lost(this), 1100); break;
     }
   }

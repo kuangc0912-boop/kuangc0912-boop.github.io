@@ -17,12 +17,28 @@ function clean(d) {
   o.skins = o.skins.filter(s => NM.SKINS[s]); if (!o.skins.includes('classic')) o.skins.unshift('classic'); if (!o.skins.includes(o.skin)) o.skin = 'classic'; o.loadout = o.loadout.filter(t => NM.STALLS[t]); if (!NM.HEROES[o.hero]) o.hero = 'ama'; if (![0, 1, 2].includes(o.diff)) o.diff = 1; for (const k in o.bag) if (NM.ITEMS[k]) o.bag[k] = Math.max(0, Math.min(99, o.bag[k] | 0)); else delete o.bag[k]; return o;
 }
 const Save = {
-  d: fresh(), ok: true, doc: null, cloud: false, dirty: false, far: null, onpull: null,
-  load() { try { const s = root.localStorage.getItem(KEY); this.d = clean(s ? JSON.parse(s) : null); } catch (e) { this.ok = false; this.d = fresh(); } return this.d; },
-  put() { clearTimeout(this._t); this.d.t = Math.max(Date.now(), (this.d.t || 0) + 1); this.dirty = true; try { root.localStorage.setItem(KEY, JSON.stringify(this.d)); } catch (e) { this.ok = false; } this.push(); },
+  d: fresh(), raw: null, mine: '', ok: true, back: false, doc: null, cloud: false, dirty: false, far: null, onpull: null,
+  /* 進度存兩份：瀏覽器一份，這個分頁自己也記一份。瀏覽器那份不見了（例如無痕模式被手機收掉），重新載入時就用分頁這份 */
+  load() {
+    let s = null, t = null; try { s = root.localStorage.getItem(KEY); root.localStorage.setItem(KEY + '.try', '1'); root.localStorage.removeItem(KEY + '.try'); } catch (e) { this.ok = false; }
+    if (!s) try { const h = root.history.state; if (h && typeof h.chibao === 'string') t = h.chibao; } catch (e) { /* 沒有就算了 */ }
+    this.raw = s; try { this.d = clean(JSON.parse(s || t || 'null')); } catch (e) { this.d = fresh(); } this.mine = JSON.stringify(this.d); this.back = !!t; if (t) this.write(); return this.d;
+  },
+  write() { const s = this.mine = JSON.stringify(this.d); try { root.localStorage.setItem(KEY, s); this.raw = s; this.ok = true; } catch (e) { this.ok = false; } if (!root.claude) try { root.history.replaceState({ ...root.history.state, chibao: s }, ''); } catch (e) { /* 太頻繁會被擋，下次再記 */ } },
+  /* 同時開兩個分頁：別的分頁存過新進度，就先合進來，不能用這邊的舊進度蓋掉。own：音量和正在打的那局用這個分頁的 */
+  sync(own) {
+    let s = null, f; try { s = root.localStorage.getItem(KEY); if (!s || s === this.raw) return false; f = clean(JSON.parse(s)); } catch (e) { return false; }
+    const d = this.d, had = JSON.stringify(d) !== this.mine, o = this.newer(f, d) ? this.join(f, d) : this.join(d, f); if (own) { o.set = d.set; if (f.epoch === d.epoch) o.run = d.run || o.run; }
+    this.raw = s; Object.assign(d, clean(o)); const n = JSON.stringify(d); this.mine = had || n !== s ? '' : n; return true;
+  },
+  /* 要離開了：有還沒存的才存 */
+  flush() { if (this._t || JSON.stringify(this.d) !== this.mine) this.put(); },
+  put() { clearTimeout(this._t); this._t = 0; this.sync(true); this.d.t = Math.max(Date.now(), (this.d.t || 0) + 1); this.dirty = true; this.write(); this.push(); },
+  /* 請瀏覽器不要自己清掉存檔（Firefox 會跳視窗問，就不問了） */
+  lasting() { try { const n = root.navigator; if (!root.claude && n.storage && n.storage.persist && !/firefox/i.test(n.userAgent)) n.storage.persist().catch(() => {}); } catch (e) { /* 沒有這個功能 */ } },
   soon() { clearTimeout(this._t); this._t = setTimeout(() => this.put(), 400); },
   reset() { const set = this.d.set; this.d = fresh(); this.d.set = set; this.d.epoch = Date.now(); this.far = null; this.put(); this.push(true); },
-  replace(d) { Object.assign(this.d, clean(d)); try { root.localStorage.setItem(KEY, JSON.stringify(this.d)); } catch (e) { this.ok = false; } }, clean,
+  replace(d) { Object.assign(this.d, clean(d)); this.write(); }, clean,
 
   /* ── 帳號同步 ──
    * 兩份進度比較：先看誰比較晚按過「清空進度」，再看誰餵得多，最後看誰比較新。
@@ -36,7 +52,7 @@ const Save = {
   },
   /* 帳號的進度抵達時玩家正在打：先收在 far，也先不寫回帳號（免得蓋掉它），離開戰鬥再合。own：音量和正在打的那局用這台的 */
   settle(own) {
-    const f = this.far, d = this.d; if (!f) return false; this.far = null; const n = this.newer(f, d), o = n ? this.join(f, d) : this.join(d, f);
+    const f = this.far, d = this.d; if (!f) return false; this.sync(true); this.far = null; const n = this.newer(f, d), o = n ? this.join(f, d) : this.join(d, f);
     o.tut = { ...d.tut, ...o.tut }; if (own) { o.set = d.set; if (f.epoch === d.epoch) o.run = d.run || o.run; } this.replace(o); this.put(); return n;
   },
   async read() { const s = await this.doc.get(); return s.exists && !(s.metadata && s.metadata.fromCache) ? clean(JSON.parse(s.data().json)) : null; },

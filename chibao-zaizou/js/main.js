@@ -14,8 +14,10 @@ async function boot(kept) {
   /* 頁面換新版時，正在打的那一局從這一波開頭接著玩 */
   if (kept && kept.battle && S.d.run) app.resume(); else app.home();
   const loop = t => { const dt = Math.min(.05, Math.max(0, (t - last) / 1000)); last = t; requestAnimationFrame(loop); try { app.frame(dt); } catch (e) { if (!NM.err) console.error(NM.err = e); } }; /* 就算某一格畫壞了，遊戲也不能停 */ requestAnimationFrame(loop);
-  window.addEventListener('pagehide', () => { if (app.battle.game) app.battle.keep(); S.put(); });
-  document.addEventListener('visibilitychange', () => { if (document.hidden) S.push(true); });
+  /* 手機切去別的 App，網頁隨時可能被收掉，所以一離開就存。回來時先看別的分頁有沒有存過更新的進度 */
+  const leave = () => { if (app.battle.game && !app.battle.over) app.battle.keep(); S.flush(); }, back = () => app.synced();
+  window.addEventListener('pagehide', leave); window.addEventListener('pageshow', e => { if (e.persisted) back(); }); window.addEventListener('storage', back); window.addEventListener('focus', back);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { leave(); S.push(true); } else back(); });
   S.onpull = () => app.pulled(); S.connect(); NM.Stat.start(); if (NM.Stat.news && app.scr === 'home' && app.gated) app.home();
 }
 const hot = window.claude && window.claude.hot;
