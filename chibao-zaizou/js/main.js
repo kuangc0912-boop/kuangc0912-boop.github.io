@@ -16,7 +16,7 @@ async function boot(kept) {
   const loop = t => { const dt = Math.min(.05, Math.max(0, (t - last) / 1000)); last = t; requestAnimationFrame(loop); try { app.frame(dt); } catch (e) { if (!NM.err) console.error(NM.err = e); } }; /* 就算某一格畫壞了，遊戲也不能停 */ requestAnimationFrame(loop);
   window.addEventListener('pagehide', () => { if (app.battle.game) app.battle.keep(); S.put(); });
   document.addEventListener('visibilitychange', () => { if (document.hidden) S.push(true); });
-  S.onpull = () => app.pulled(); S.connect();
+  S.onpull = () => app.pulled(); S.connect(); NM.Stat.start(); if (NM.Stat.news && app.scr === 'home' && app.gated) app.home();
 }
 const hot = window.claude && window.claude.hot;
 if (hot && hot.snapshot) hot.snapshot(() => ({ d: NM.Save.d, in: !!(NM.app && !NM.app.gated), battle: !!(NM.app && NM.app.scr === 'battle') }));

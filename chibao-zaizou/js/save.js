@@ -69,10 +69,12 @@ const Save = {
   loadout(pool = this.stalls(), must = []) { const L = [...new Set([...must, ...this.d.loadout.filter(t => pool.includes(t))])].slice(0, 6); for (const t of pool) if (L.length < 6 && !L.includes(t)) L.push(t); return NM.STALL_ORDER.filter(t => L.includes(t)); },
 
   /* ── 通行證 ── */
-  passLv() { return Math.min(NM.PASS.tiers.length, Math.floor(this.d.fed / NM.PASS.per)); },
+  /* 舊版升級比較快：已經領過的級數不會倒退 */
+  passLv() { const T = NM.PASS.sum, n = NM.PASS.tiers.length; let L = Math.min(n, this.d.got.free | 0); while (L < n && this.d.fed >= T[L + 1]) L++; return L; },
+  passNext() { const L = this.passLv(), T = NM.PASS.sum, a = T[L], b = T[L + 1]; return b === undefined ? null : { left: b - this.d.fed, part: Math.max(0, Math.min(1, (this.d.fed - a) / (b - a))) }; },
   passReady() { const L = this.passLv(); return L > this.d.got.free || (this.d.pro && L > this.d.got.pro); },
   claim() {
-    const L = this.passLv(), d = this.d, out = { tokens: 0, skins: [] }; for (const k of d.pro ? ['free', 'pro'] : ['free']) { for (let i = d.got[k]; i < L; i++) { const r = NM.PASS.tiers[i][k]; if (typeof r === 'number') out.tokens += r; else if (r && !d.skins.includes(r)) { d.skins.push(r); out.skins.push(r); } else if (r) out.tokens += 200; } d.got[k] = Math.max(d.got[k], L); }
+    const L = this.passLv(), d = this.d, out = { tokens: 0, skins: [], items: [] }; for (const k of d.pro ? ['free', 'pro'] : ['free']) { for (let i = d.got[k]; i < L; i++) { const r = NM.PASS.tiers[i][k]; if (typeof r === 'number') out.tokens += r; else if (NM.ITEMS[r]) { d.bag[r] = Math.min(99, (d.bag[r] | 0) + 1); out.items.push(r); } else if (r && !d.skins.includes(r)) { d.skins.push(r); out.skins.push(r); } else if (r) out.tokens += 200; } d.got[k] = Math.max(d.got[k], L); }
     d.tokens += out.tokens; this.put(); return out;
   },
 
