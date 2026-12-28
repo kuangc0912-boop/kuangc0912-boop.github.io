@@ -3,7 +3,7 @@
 'use strict';
 const NM = window.NM;
 async function boot(kept) {
-  const P = NM.Pics; P.start(); P.cover(NM.Poster.kind(innerWidth, innerHeight - (innerWidth >= 820 && innerWidth > innerHeight ? 100 : 230)));
+  const P = NM.Pics; P.start(); P.cover(NM.Poster.kind(innerWidth, innerHeight - (innerWidth >= 820 && innerWidth > innerHeight ? 100 : 140)));
   /* 招牌字畫在 canvas 上，所以要等字型好了再開始；最多等 2.5 秒 */
   const bar = document.querySelector('#load i'), wait = t => new Promise(r => setTimeout(r, t)), tick = setInterval(() => { if (bar) bar.style.width = Math.max(6, P.done / P.all * 100) + '%'; }, 80);
   try { await Promise.race([document.fonts.load('900 20px NMRound', '吃飽再走'), wait(2500)]); } catch (e) {}

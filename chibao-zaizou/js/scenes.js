@@ -38,23 +38,23 @@ function title(g, cx, y, z, t = 0) {
 class Poster {
   constructor(cv) { this.cv = cv; this.g = cv.getContext('2d'); this.t = 0; this.food = null; this.nextFood = .8; this.chew = 0; this.crumbs = []; this.line = ['gho', 'mky', 'ppr', 'jsh', 'fat', 'wtr', 'hat', 'pky', 'chr', 'fsh', 'lin']; }
   /* 畫面高的用直的封面，矮的和電腦用橫的 */
-  static kind(W, F) { return F / W < 1.25 ? 'h' : 'v'; }
+  static kind(W, F) { return F < W ? 'h' : 'v'; }
   /* floor = 下方面板的上緣（插畫畫到這裡為止） */
   layout(W, H, floor) {
     const d = DPR(); this.W = W; this.H = H; this.F = floor; this.d = d; this.cv.width = W * d; this.cv.height = H * d; this.cv.style.width = W + 'px'; this.cv.style.height = H + 'px';
-    const kind = Poster.kind(W, floor), im = NM.Pics.cover(kind); this.pic = !!im; if (im) return this.paintCover(im, kind); /* 封面圖還沒到，先用下面程式畫的 */
+    let kind = Poster.kind(W, floor), im = NM.Pics.cover(kind); if (!im) { const o = kind === 'v' ? 'h' : 'v'; if ((im = NM.Pics.covers[o])) kind = o; } this.pic = !!im; if (im) return this.paintCover(im, kind); /* 兩張封面都還沒到，先用下面程式畫的 */
     const wide = W / floor > 1.15; this.u = clamp(wide ? floor / 540 : Math.min(W / 390, floor / 470), .55, 1.9); const u = this.u; this.ground = floor - 86 * u; this.z = Math.min(W * .21, 92 * u * (wide ? 1.12 : 1), floor * .24); this.ty = Math.max(this.z * .92, floor * .125 + (wide ? 8 : 26) * u);
     const under = this.ty + this.z * 1.12; this.mk = clamp((this.ground - under + 34 * u) / 92, .8 * u, 3.1 * u); this.my = this.ground + 22 * u; this.cache = {}; this.back = mk(W * d, H * d); this.front = mk(W * d, H * d); this.paintBack(); this.paintFront();
   }
   /* 封面圖：標題在圖的上面，所以從上緣對齊；太寬的螢幕，兩邊用鏡射的圖接下去再壓暗 */
   paintCover(im, kind) {
-    const { W, H, F, d } = this, iw = im.naturalWidth, ih = im.naturalHeight, k = kind === 'v' ? Math.max(W / iw, F / ih) : Math.min(Math.max(W / iw, F / ih), F / (ih * .86)), x = (W - iw * k) / 2, w = iw * k, h = ih * k;
+    const { W, H, F, d } = this, iw = im.naturalWidth, ih = im.naturalHeight, k = kind === 'v' ? Math.max(W / iw, F / ih) : Math.min(Math.max(W / iw, F / ih), F / (ih * .86)), x = (W - iw * k) / 2, w = iw * k, h = ih * k, up = kind === 'v' ? clamp(h * .775 - F, 0, h * .048) : 0; /* up：直的封面在矮一點的手機上往上移，角色的臉才不會被面板切到 */
     this.back = mk(W * d, H * d); const g = this.back.getContext('2d'); g.scale(d, d); g.fillStyle = '#0b3038'; g.fillRect(0, 0, W, H); g.imageSmoothingQuality = 'high';
     if (x > .5) for (const s of [0, 1]) { g.save(); g.translate(s ? x + w : x, 0); g.scale(-1, 1); g.drawImage(im, s ? -w : 0, 0, w, h); g.restore(); const e = s ? x + w : x, l = g.createLinearGradient(e, 0, s ? e + Math.max(x, 60) : 0, 0); l.addColorStop(0, 'rgba(6,28,36,.12)'); l.addColorStop(1, 'rgba(6,28,36,.86)'); g.fillStyle = l; g.fillRect(s ? e : 0, 0, x, F); }
-    g.drawImage(im, x, 0, w, h);
+    g.drawImage(im, x, -up, w, h);
     /* 燈籠會一亮一暗，花瓣會飄 */
     const L = kind === 'v' ? [[52, 155, 1.5], [970, 152, 1.5], [18, 728], [70, 750], [828, 758], [867, 755], [914, 755], [962, 748], [1003, 732]] : [[52, 155, 1.5], [1480, 145, 1.5], [26, 540], [95, 558], [523, 600], [573, 605], [1174, 572], [1235, 567], [1281, 560], [1324, 553], [1366, 560], [1455, 562], [1512, 540]];
-    this.lamps = L.map(([a, b, r = 1], i) => [x + a * k, b * k, 84 * r * k, i]); const G = this.glow = mk(64, 64), q = G.getContext('2d'), c = q.createRadialGradient(32, 32, 0, 32, 32, 32); c.addColorStop(0, 'rgba(255,170,70,.75)'); c.addColorStop(.4, 'rgba(255,130,50,.3)'); c.addColorStop(1, 'rgba(255,110,40,0)'); q.fillStyle = c; q.fillRect(0, 0, 64, 64);
+    this.lamps = L.map(([a, b, r = 1], i) => [x + a * k, b * k - up, 84 * r * k, i]); const G = this.glow = mk(64, 64), q = G.getContext('2d'), c = q.createRadialGradient(32, 32, 0, 32, 32, 32); c.addColorStop(0, 'rgba(255,170,70,.75)'); c.addColorStop(.4, 'rgba(255,130,50,.3)'); c.addColorStop(1, 'rgba(255,110,40,0)'); q.fillStyle = c; q.fillRect(0, 0, 64, 64);
     const n = clamp(Math.round(W * F / 26000), 8, 26); if (!this.petals || this.petals.length !== n) this.petals = Array.from({ length: n }, () => ({ x: Math.random(), y: Math.random(), v: .03 + Math.random() * .035, s: .7 + Math.random() * .7, p: Math.random() * 6, r: .6 + Math.random() }));
   }
   drawCover(dt) {
