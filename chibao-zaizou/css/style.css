@@ -511,3 +511,9 @@ input[type=range] { width: min(52%, 260px); height: 44px; margin: 0; accent-colo
 @media (max-width: 440px) { .pill.wave i { display: none; } .pill { padding-right: 9px; } .hud { gap: 5px; } }
 @media (max-width: 374px) { .pk > .ar:first-child { width: 36px !important; height: 49px !important; } .pk p { font-size: 14px; } .pk .gs { gap: 0 7px; } .mini .card { grid-template-columns: 34px auto 1fr; } .mini .card .pic > .ar:first-child { width: 31px !important; height: 31px !important; } .pill { padding-right: 8px; font-size: 17px; } .pill.wave { padding: 0 8px; } .hud { gap: 4px; padding-left: 5px; padding-right: 5px; } .menu { padding-left: 3px; padding-right: 3px; } .menu span { font-size: 13px; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01s !important; animation-iteration-count: 1 !important; transition: none !important; } .banner div { animation-duration: 1.6s !important; } }
+
+/* ── 開場載入 ── */
+.load { position: absolute; inset: 0; z-index: 90; display: grid; place-content: center; justify-items: center; gap: 12px; background: #0b3038; color: var(--cream); }
+.load b { font-size: 18px; letter-spacing: .1em; }
+.load span { display: block; width: 168px; height: 14px; padding: 3px; border: 2.5px solid var(--cream); border-radius: 9px; }
+.load i { display: block; width: 6%; height: 100%; border-radius: 4px; background: var(--sun); transition: width .25s; }

@@ -1,0 +1,43 @@
+/* 吃飽再走 — 圖檔
+ * 開場時把 img/ 的圖載進來，換掉 art.js 用程式畫的版本。每張圖的原點和比例都和 art.js 一樣，所以其他檔案照原本的方式呼叫就好。
+ * 圖還沒到、或是載不到的時候，自動用程式畫的版本，遊戲照樣能玩。
+ */
+(function (root) {
+'use strict';
+const NM = root.NM, A = NM.Art, D = NM.PIC, F = D.frames, IM = {};
+const load = (src, again = 1) => new Promise((ok, no) => {
+  const i = new Image(); i.decoding = 'async'; i.onload = () => { const y = () => ok(i); i.decode ? i.decode().then(y, y) : y(); };
+  i.onerror = () => again ? setTimeout(() => load(src, 0).then(ok, no), 1200) : no(new Error('圖載不到：' + src)); i.src = src;
+});
+const P = NM.Pics = {
+  on: false, off: false, done: 0, all: 4, hook: null, covers: {}, maps: new Map(), busy: {},
+  tell(what) { if (P.hook) P.hook(what); },
+  /* 角色、攤位、圖示：三張都到了才一起換，畫面不會新舊混在一起 */
+  start() { if (P.job || P.off) return P.job; return P.job = Promise.all(Object.keys(D.sheets).map(k => load(D.sheets[k]).then(i => { IM[k] = i; P.done++; }))).then(() => { P.on = true; P.tell('art'); }).catch(() => {}); },
+  cover(k) { if (P.off) return null; if (P.covers[k]) return P.covers[k]; if (!P.busy[k]) P.busy[k] = load(D.cover[k]).then(i => { P.covers[k] = i; P.done++; P.tell('cover'); }).catch(() => {}); return null; },
+  /* 每一關的地面。圖的邊緣做成漸層，和外面用程式畫的地面接在一起 */
+  map(id) {
+    const m = D.maps[id]; if (!m || P.off) return null; const got = P.maps.get(id); if (got) return got;
+    if (!P.busy['m' + id]) P.busy['m' + id] = load(m.src).then(i => {
+      const c = document.createElement('canvas'), W = c.width = i.naturalWidth, H = c.height = i.naturalHeight, g = c.getContext('2d'), q = W / 8 * .34; g.drawImage(i, 0, 0); g.globalCompositeOperation = 'destination-out';
+      for (const [x, y, w, h, x1, y1] of [[0, 0, q, H, q, 0], [W - q, 0, q, H, -q, 0], [0, 0, W, q, 0, q], [0, H - q, W, q, 0, -q]]) { const sx = x1 < 0 ? W : 0, sy = y1 < 0 ? H : 0, l = g.createLinearGradient(sx, sy, sx + x1, sy + y1); l.addColorStop(0, '#000'); l.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = l; g.fillRect(x, y, w, h); }
+      if (P.maps.size > 2) P.maps.delete(P.maps.keys().next().value); P.maps.set(id, { c, edge: m.edge, ring: m.ring }); delete P.busy['m' + id]; P.tell('map:' + id);
+    }).catch(() => {});
+    return null;
+  },
+};
+
+/* 有圖就貼圖，沒有就回傳 false */
+function put(g, key) { const f = F[key]; if (!f) return false; const k = f[7]; g.drawImage(IM[f[0]], f[1], f[2], f[3], f[4], -f[5] / k, -f[6] / k, f[3] / k, f[4] / k); return true; }
+const wrap = (o, name, key) => { const old = o[name]; o[name] = function (g, ...a) { if (P.on) { g.save(); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; const ok = [].concat(key(...a)).every((k, i, L) => (i || L.every(q => F[q])) && put(g, k)); g.restore(); if (ok) return; } return old.call(o, g, ...a); }; };
+for (const t in A.Y) wrap(A.Y, t, (m, o) => t === 'skn' ? 'Y:skn:0' : t === 'jsh' && m < 2 && !(o && o.guard === 0) ? `Y:jsh:${m | 0}:1` : `Y:${t}:${m | 0}`);
+for (const t in A.H) wrap(A.H, t, a => `H:${t}:${a >= .5 ? 1 : 0}`);
+for (const t in A.FOOD) wrap(A.FOOD, t, gold => gold ? '' : 'F:' + t);
+for (const t in A.SHOT) wrap(A.SHOT, t, () => 'B:' + t);
+for (const t in A.I) wrap(A.I, t, off => `I:${t}${off ? ':off' : ''}`);
+for (const t in A.D) wrap(A.D, t, v => F[`D:${t}:0`] ? `D:${t}:${v | 0}` : 'D:' + t);
+for (const t in A.PR) wrap(A.PR, t, (on, step) => `P:${t}:${on ? 1 : 0}:${t === 'light' && on ? 0 : step | 0}`);
+/* 攤位三層：攤車 → 棚子（花色只換這層）→ 燈、燈籠、屋頂的食物 */
+wrap(A, 'stall', (t, lv, spec, skin) => [`S:car:${t}:${lv >= 4 ? 1 : 0}`, `S:awn:${skin && skin !== 'classic' ? skin : t}`, `S:top:${t}:${lv >= 4 ? spec === 1 ? '4B' : '4A' : lv}`]);
+wrap(A, 'gate', () => 'G'); wrap(A, 'table', k => 'T:' + Math.ceil(k * 6 - 1e-6)); wrap(A, 'train', top => top ? 'R:top' : 'R:side');
+})(window);

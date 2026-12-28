@@ -113,6 +113,12 @@ class App {
   sound(mute, el) {
     S.d.set.mute = mute; S.soon(); this.snd.setMute(mute); if (!mute) this.snd.cue('tap'); if (el && el.classList.contains('horn')) { const o = document.createElement('div'); o.innerHTML = this.horn(); el.replaceWith(o.firstChild); $('homeIn').querySelector('.horn').focus({ preventScroll: true }); } for (const s of this.root.querySelectorAll('[data-act=sound][role=switch]')) s.setAttribute('aria-checked', !mute);
   }
+  /* 圖載好了：把畫面上已經畫好的東西換成新圖 */
+  repaint(what) {
+    const V = this.battle.view; if (what.startsWith('map:')) { if (V.game && V.game.stage.id === what.slice(4) && V.W > 1) V.paint(); return; }
+    if (what === 'art') { for (const v of [V, ...this.demos.map(d => d.view)]) { v.sprites.clear(); if (v.game && v.W > 1) { v.paint(); v.warm(); } } NM.redraw(); if (this.scr === 'map') NM.paintMap($('mapCv'), $('pg').clientWidth, S.d); }
+    if (this.scr === 'home') this.homeLayout();
+  }
   homeLayout() { const W = this.root.clientWidth, H = this.root.clientHeight, h = $('homePanel').offsetHeight; this.poster.layout(W, H, H - h); this.drawn = false; if (this.calm) this.poster.draw(0); }
 
   /* ───────── 地圖 ───────── */
@@ -127,6 +133,7 @@ class App {
   daily() { const p = S.dailyPlan(); this.plan = { mode: { k: 'daily', date: p.date, reward: p.reward }, st: NM.stageById(p.stage), pool: NM.STALL_ORDER, mods: p.mods, seed: p.seed, picks: S.loadout(NM.STALL_ORDER) }; this.prepDraw(); }
   endless() { const pool = S.stalls(); this.plan = { mode: { k: 'endless' }, st: NM.ENDLESS, pool, mods: [], picks: S.loadout(pool) }; this.prepDraw(); }
   prepDraw() {
+    NM.Pics.map(this.plan.st.id); /* 先把這一關的地面圖載好 */
     const P = this.plan, { st, mode, pool, picks } = P, d = S.d, top = $('pg') && this.scr === 'prep' ? $('pg').scrollTop : 0, types = []; for (let n = 1; n <= st.waves.length; n++) for (const u of NM.parseWave(st.waves[n - 1], st.spawns)) if (!types.includes(u.type)) types.push(u.type); types.sort((a, b) => NM.FOE_ORDER.indexOf(a) - NM.FOE_ORDER.indexOf(b));
     const fresh = mode.k === 'stage' && !d.stars[st.id] ? st.unlock : [], noHero = P.mods.some(m => m.noHero), title = mode.k === 'daily' ? '今日特餐' : mode.k === 'endless' ? '不夜城' : `${st.id} ${st.name}`;
     const body = [];

@@ -22,6 +22,7 @@ function silhouette(g, fn, cv) { fn(); g.save(); g.setTransform(1, 0, 0, 1, 0, 0
 NM.cl = s => s.match(/[^，。：！]+[，。：！]?/g).map(x => `<span class="cl">${x}</span>`).join('');
 /* 數字前後的空格改成不會斷行的，「4 格」才不會被拆成兩行 */
 function glue(el) { const w = document.createTreeWalker(el, 4); for (let t; (t = w.nextNode());) if (/\d/.test(t.data)) t.data = t.data.replace(/([\u4e00-\u9fff]) (?=[\d+−×])/g, '$1\u00a0').replace(/([\d%]) (?=[\u4e00-\u9fff])/g, '$1\u00a0'); }
+NM.redraw = () => document.querySelectorAll('canvas[data-art]').forEach(drawArt);
 NM.paintArt = el => { el.querySelectorAll('canvas[data-art]').forEach(drawArt); glue(el); };
 NM.art = (key, w, h = w, cls = '') => `<canvas class="ar ${cls}" data-art="${key}" data-w="${w}" data-h="${h}" style="width:${w}px;height:${h}px" aria-hidden="true"></canvas>`;
 
@@ -36,11 +37,31 @@ function title(g, cx, y, z, t = 0) {
 /* ───────── 封面 ───────── */
 class Poster {
   constructor(cv) { this.cv = cv; this.g = cv.getContext('2d'); this.t = 0; this.food = null; this.nextFood = .8; this.chew = 0; this.crumbs = []; this.line = ['gho', 'mky', 'ppr', 'jsh', 'fat', 'wtr', 'hat', 'pky', 'chr', 'fsh', 'lin']; }
+  /* 畫面高的用直的封面，矮的和電腦用橫的 */
+  static kind(W, F) { return F / W < 1.25 ? 'h' : 'v'; }
   /* floor = 下方面板的上緣（插畫畫到這裡為止） */
   layout(W, H, floor) {
     const d = DPR(); this.W = W; this.H = H; this.F = floor; this.d = d; this.cv.width = W * d; this.cv.height = H * d; this.cv.style.width = W + 'px'; this.cv.style.height = H + 'px';
+    const kind = Poster.kind(W, floor), im = NM.Pics.cover(kind); this.pic = !!im; if (im) return this.paintCover(im, kind); /* 封面圖還沒到，先用下面程式畫的 */
     const wide = W / floor > 1.15; this.u = clamp(wide ? floor / 540 : Math.min(W / 390, floor / 470), .55, 1.9); const u = this.u; this.ground = floor - 86 * u; this.z = Math.min(W * .21, 92 * u * (wide ? 1.12 : 1), floor * .24); this.ty = Math.max(this.z * .92, floor * .125 + (wide ? 8 : 26) * u);
     const under = this.ty + this.z * 1.12; this.mk = clamp((this.ground - under + 34 * u) / 92, .8 * u, 3.1 * u); this.my = this.ground + 22 * u; this.cache = {}; this.back = mk(W * d, H * d); this.front = mk(W * d, H * d); this.paintBack(); this.paintFront();
+  }
+  /* 封面圖：標題在圖的上面，所以從上緣對齊；太寬的螢幕，兩邊用鏡射的圖接下去再壓暗 */
+  paintCover(im, kind) {
+    const { W, H, F, d } = this, iw = im.naturalWidth, ih = im.naturalHeight, k = kind === 'v' ? Math.max(W / iw, F / ih) : Math.min(Math.max(W / iw, F / ih), F / (ih * .86)), x = (W - iw * k) / 2, w = iw * k, h = ih * k;
+    this.back = mk(W * d, H * d); const g = this.back.getContext('2d'); g.scale(d, d); g.fillStyle = '#0b3038'; g.fillRect(0, 0, W, H); g.imageSmoothingQuality = 'high';
+    if (x > .5) for (const s of [0, 1]) { g.save(); g.translate(s ? x + w : x, 0); g.scale(-1, 1); g.drawImage(im, s ? -w : 0, 0, w, h); g.restore(); const e = s ? x + w : x, l = g.createLinearGradient(e, 0, s ? e + Math.max(x, 60) : 0, 0); l.addColorStop(0, 'rgba(6,28,36,.12)'); l.addColorStop(1, 'rgba(6,28,36,.86)'); g.fillStyle = l; g.fillRect(s ? e : 0, 0, x, F); }
+    g.drawImage(im, x, 0, w, h);
+    /* 燈籠會一亮一暗，花瓣會飄 */
+    const L = kind === 'v' ? [[52, 155, 1.5], [970, 152, 1.5], [18, 728], [70, 750], [828, 758], [867, 755], [914, 755], [962, 748], [1003, 732]] : [[52, 155, 1.5], [1480, 145, 1.5], [26, 540], [95, 558], [523, 600], [573, 605], [1174, 572], [1235, 567], [1281, 560], [1324, 553], [1366, 560], [1455, 562], [1512, 540]];
+    this.lamps = L.map(([a, b, r = 1], i) => [x + a * k, b * k, 84 * r * k, i]); const G = this.glow = mk(64, 64), q = G.getContext('2d'), c = q.createRadialGradient(32, 32, 0, 32, 32, 32); c.addColorStop(0, 'rgba(255,170,70,.75)'); c.addColorStop(.4, 'rgba(255,130,50,.3)'); c.addColorStop(1, 'rgba(255,110,40,0)'); q.fillStyle = c; q.fillRect(0, 0, 64, 64);
+    const n = clamp(Math.round(W * F / 26000), 8, 26); if (!this.petals || this.petals.length !== n) this.petals = Array.from({ length: n }, () => ({ x: Math.random(), y: Math.random(), v: .03 + Math.random() * .035, s: .7 + Math.random() * .7, p: Math.random() * 6, r: .6 + Math.random() }));
+  }
+  drawCover(dt) {
+    const { g, W, H, F, d } = this, t = this.t += dt; g.setTransform(d, 0, 0, d, 0, 0); g.drawImage(this.back, 0, 0, W, H); g.save(); g.beginPath(); g.rect(0, 0, W, F); g.clip();
+    g.globalCompositeOperation = 'lighter'; for (const [x, y, r, i] of this.lamps) { g.globalAlpha = .34 + .2 * Math.sin(t * 1.7 + i * 2.1) + .08 * Math.sin(t * 7.3 + i); g.drawImage(this.glow, x - r, y - r, r * 2, r * 2); } g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+    const z = clamp(W / 62, 5.5, 9); for (const p of this.petals) { p.y += p.v * dt; if (p.y > 1.04) { p.y = -.04; p.x = Math.random(); } const x = (p.x + Math.sin(t * .5 * p.r + p.p) * .035) * W, y = p.y * F, a = t * p.r + p.p, s = z * p.s; g.save(); g.translate(x, y); g.rotate(a); g.scale(1, .45 + .4 * Math.abs(Math.sin(a * 1.3))); g.fillStyle = '#ffc4d4'; g.strokeStyle = 'rgba(150,50,84,.75)'; g.lineWidth = s * .13; g.beginPath(); g.moveTo(-s, 0); g.quadraticCurveTo(-s * .3, -s * .8, s * .9, -s * .22); g.lineTo(s * .66, 0); g.lineTo(s * .9, s * .22); g.quadraticCurveTo(-s * .3, s * .8, -s, 0); g.fill(); g.stroke(); g.restore(); }
+    g.restore();
   }
   paintBack() {
     const g = this.back.getContext('2d'), { W, F, u, d } = this; g.scale(d, d); g.fillStyle = '#144a45'; g.fillRect(0, 0, W, this.H); const r = new NM.RNG(9);
@@ -62,7 +83,7 @@ class Poster {
   sp(key, w, h, ax, ay, k, fn) { let s = this.cache[key]; if (!s) { const q = k * this.d * 1.05, c = mk(w * q, h * q), g = c.getContext('2d'); g.scale(q, q); g.translate(ax, ay); fn(g); s = this.cache[key] = { c, w, h, ax, ay }; } return s; }
   put(s, x, y, k, kx = 1, rot = 0) { const g = this.g; g.save(); g.translate(x, y); if (rot) g.rotate(rot); g.scale(k * kx, k); g.drawImage(s.c, -s.ax, -s.ay, s.w, s.h); g.restore(); }
   draw(dt) {
-    const { g, W, u, d, F } = this; if (!this.back) return; const t = this.t += dt; g.setTransform(d, 0, 0, d, 0, 0); g.drawImage(this.back, 0, 0, W, this.H);
+    if (this.pic) return this.drawCover(dt); const { g, W, u, d, F } = this; if (!this.back) return; const t = this.t += dt; g.setTransform(d, 0, 0, d, 0, 0); g.drawImage(this.back, 0, 0, W, this.H);
     /* 餓到爬上屋頂的饕餮，一直在接食物 */
     if (this.chew > 0) this.chew -= dt; const m = this.food && this.food.t > .5 || this.chew > 0 ? 1 : 0, mk1 = this.mk; this.put(this.sp('tao' + m, 140, 124, 70, 112, mk1, q => A.Y.tao(q, m)), W / 2, this.my + Math.sin(t * 1.3) * 3 * u, mk1, 1 + (this.chew > 0 ? Math.sin(t * 26) * .012 : 0));
     if (!this.food && (this.nextFood -= dt) <= 0 && this.stalls.length) { const s = this.stalls[(Math.random() * Math.min(4, this.stalls.length)) | 0]; this.food = { x: s[0], y: s[1], k: s[2], t: 0 }; }
@@ -85,13 +106,19 @@ const mapHeight = () => TOP + NM.WORLDS.length * SEC + 40;
 function paintMap(cv, W, save) {
   const H = mapHeight(), d = Math.min(DPR(), Math.sqrt(12e6 / (W * H))), nodes = mapNodes(W); cv.width = W * d; cv.height = H * d; cv.style.width = W + 'px'; cv.style.height = H + 'px'; const g = cv.getContext('2d'); g.scale(d, d); g.lineCap = g.lineJoin = 'round'; const LOOK = NM.WORLD_LOOK, r = new NM.RNG(2024);
   NM.WORLDS.forEach((w, i) => { const c = LOOK[i], y = TOP + i * SEC - 26; g.fillStyle = c.edge; wavy(g, W, y - 5, H); g.fillStyle = c.ground; wavy(g, W, y, H); g.fillStyle = c.shade; for (let k = 0; k < W / 26; k++) { g.globalAlpha = .6; g.beginPath(); g.ellipse(r.range(0, W), y + r.range(40, SEC), r.range(26, 70), r.range(10, 24), 0, 0, TAU); g.fill(); } g.globalAlpha = 1; });
+  /* 夜色：每個夜市往下漸暗，左右兩邊再暗一點 */
+  NM.WORLDS.forEach((w, i) => { const y = TOP + i * SEC - 26, l = g.createLinearGradient(0, y, 0, y + SEC); l.addColorStop(0, 'rgba(14,14,46,.10)'); l.addColorStop(1, 'rgba(14,14,46,.34)'); g.fillStyle = l; g.fillRect(0, i ? y : 0, W, i === NM.WORLDS.length - 1 ? H - y : SEC + (i ? 0 : y)); });
+  { const q = Math.min(150, W * .3); for (const e of [0, W]) { const l = g.createLinearGradient(e, 0, e ? W - q : q, 0); l.addColorStop(0, 'rgba(12,12,40,.34)'); l.addColorStop(1, 'rgba(12,12,40,0)'); g.fillStyle = l; g.fillRect(e ? W - q : 0, 0, q, H); } }
   const open = nodes.findIndex(o => !save.stars[o.s.id]), end = nodes.length - 1, last = save.all || open < 0 ? end : open, path = to => { const p = new Path2D(); p.moveTo(nodes[0].x, -20); const P = [{ x: nodes[0].x + 30, y: -20 }, ...nodes.slice(0, to + 1)]; if (to === end) P.push({ x: W / 2, y: H + 30 }); p.moveTo(P[0].x, P[0].y); for (let i = 1; i < P.length; i++) { const a = P[i - 1], b = P[i], m = (a.y + b.y) / 2; p.bezierCurveTo(a.x, m, b.x, m, b.x, b.y); } return p; };
   const full = path(end), st = (p, c, w) => { g.strokeStyle = c; g.lineWidth = w; g.stroke(p); }; st(full, 'rgba(20,10,30,.45)', 40); st(full, '#8a7a72', 32); st(full, '#a59488', 25); const done = path(last); st(done, '#7a4a2a', 36); st(done, '#ecce9d', 26); g.setLineDash([1, 13]); st(done, 'rgba(140,84,40,.5)', 5); g.setLineDash([]);
   /* 佈景：避開節點與道路 */
   const items = [], near = (x, y, q) => items.some(o => Math.abs(o.x - x) < q && Math.abs(o.y - y) < q * .8), roadX = y => { let a = nodes[0], b = nodes[0]; for (const n of nodes) { if (n.y <= y) a = n; if (n.y >= y) { b = n; break; } b = n; } if (a === b) return a.x; const k = (y - a.y) / (b.y - a.y); return a.x + (b.x - a.x) * (k * k * (3 - 2 * k)); };
   NM.WORLDS.forEach((w, i) => { const c = LOOK[i], y0 = TOP + i * SEC; for (let k = 0; k < 26 + W / 26; k++) { const x = r.range(14, W - 14), y = r.range(y0 + 66, y0 + SEC - 6), rx = roadX(y), big = r.chance(.62); if (x < 170 && y < y0 + 92 || Math.abs(x - rx) < (big ? 92 : 76) || nodes.some(n => Math.abs(n.x - x) < 98 && y > n.y - 44 && y < n.y + 74) || near(x, y, big ? 62 : 44)) continue; items.push({ x, y, k: big ? (r.chance(.24) ? c.house : r.pick(c.trees)) : r.pick(c.bits), s: big ? 1.05 : .84, v: r.int(3) }); } });
   nodes.forEach(n => { if (n.n % 3 !== 2) return; const boss = ['kng', 'tig', 'nia', 'tao', 'snk', 'niu'][n.s.world], side = n.x < W / 2 ? 1 : -1; items.push({ x: clamp(n.x + side * 150, 64, W - 64), y: n.y + 34, boss, mood: save.stars[n.s.id] ? 2 : 0, s: 1.02 }); });
-  items.sort((a, b) => a.y - b.y); for (const o of items) { if (!o.boss && items.some(b => b.boss && Math.abs(b.x - o.x) < 76 && Math.abs(b.y - 30 - o.y) < 70)) continue; g.save(); g.translate(o.x, o.y); g.scale(o.s, o.s); if (o.boss) { A.F(g, A.E(0, 0, 42, 11), 'rgba(20,14,34,.3)'); A.Y[o.boss](g, o.mood); } else A.D[o.k](g, o.v); g.restore(); }
+  /* 掛著燈籠的樹、路燈、茶樓、大樓，旁邊有一圈光 */
+  const GLOW = { tree: [16, -18, 46], lamp: [-3, -40, 56], tea: [0, -24, 60], hut: [0, -20, 44], shop: [0, -22, 54], sta: [0, -22, 48], mall: [0, -34, 58, '255,120,190'], sky: [0, -24, 50], slamp: [-6, -44, 46], wisp: [0, -12, 34, '120,255,225'], lotus: [0, -8, 40] }, glow = (x, y, q, c, a) => { const l = g.createRadialGradient(x, y, 0, x, y, q); l.addColorStop(0, `rgba(${c},${a})`); l.addColorStop(.45, `rgba(${c},${a * .42})`); l.addColorStop(1, `rgba(${c},0)`); g.fillStyle = l; g.fillRect(x - q, y - q, q * 2, q * 2); };
+  items.sort((a, b) => a.y - b.y); const show = items.filter(o => o.boss || !items.some(b => b.boss && Math.abs(b.x - o.x) < 76 && Math.abs(b.y - 30 - o.y) < 70)); for (const o of show) { const L = o.boss ? null : GLOW[o.k]; if (L) glow(o.x + L[0] * o.s, o.y + L[1] * o.s + 10, L[2] * 1.25, L[3] || '255,160,74', .34); }
+  for (const o of show) { g.save(); g.translate(o.x, o.y); g.scale(o.s, o.s); if (o.boss) { A.F(g, A.E(0, 0, 42, 11), 'rgba(20,14,34,.3)'); A.Y[o.boss](g, o.mood); } else A.D[o.k](g, o.v); g.restore(); }
   return { H, nodes };
 }
 function wavy(g, W, y, H) { g.beginPath(); g.moveTo(0, H); g.lineTo(0, y); for (let x = 0; x < W + 40; x += 40) g.quadraticCurveTo(x + 20, y - 15, x + 40, y); g.lineTo(W, H); g.fill(); }
