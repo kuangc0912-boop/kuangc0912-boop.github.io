@@ -8,8 +8,8 @@ const ease = k => k < 0 ? 0 : k > 1 ? 1 : k * k * (3 - 2 * k);
 /* 兩種路：lane 是橫的一條街，攤位擺在上面；turn 是妖怪直直朝攤位走來再轉彎，看得出「一整排都吃到」 */
 const ROAD = { lane: [[-1, 4], [9, 4]], turn: [[-1, 4], [5, 4], [5, 10]], home: [[-1, 4], [5, 4]],
   fork: { a: { p: [[-1, 4], [1, 4]], next: ['s', 'l'] }, s: { p: [[1, 4], [5, 4]], next: ['z'] }, l: { p: [[1, 4], [1, 2], [5, 2], [5, 4]], next: ['z'] }, z: { p: [[5, 4], [9, 4]] } } };
-const ground = (road, plots) => ({ id: 'demo', name: '示範', world: 0, coins: 99999, hp: 1, slope: 0, nocards: true, unlock: [], waves: [road === 'fork' ? 'mky1' : 'gho1'], spawns: ['a'], edges: Array.isArray(ROAD[road]) ? { a: { p: ROAD[road] } } : ROAD[road],
-  map: [NONE, NONE, NONE, plots, NONE, NONE, NONE, NONE, NONE, NONE].map((r, i) => i === 4 && road === 'turn' ? '      o ' : r) });
+const ground = (road, plots, more) => ({ id: 'demo', name: '示範', world: 0, ...more, coins: 99999, hp: 1, slope: 0, nocards: true, unlock: [], waves: [road === 'fork' ? 'mky1' : 'gho1'], spawns: ['a'], edges: Array.isArray(ROAD[road]) ? { a: { p: ROAD[road] } } : ROAD[road],
+  map: [NONE, NONE, NONE, plots, road === 'turn' ? '      o ' : road === 'fork' ? NONE : '########', NONE, NONE, NONE, NONE, NONE] });
 
 /* 每一攤怎麼演：at 攤位格、x0 畫面左緣、foes 妖怪種類、n 一組幾位、in 同組間隔秒、gap 每組間隔秒、hp 食量倍率 */
 const ACT = {
@@ -36,7 +36,7 @@ class Demo {
     this.view.layout(W, H, { x: -(mid - w / 2) * S, y: H - (a.floor || 5.1) * S, w: 8 * S, h: 10 * S });
   }
   reset() {
-    const a = this.act, g = this.game = new NM.Game({ stage: ground(a.road || 'lane', a.plots || NONE), loadout: NM.STALL_ORDER.slice(), diff: 1, seed: a.seed || 7 }); g.phase = 'wave'; g.queue = [{ t: 1e9, type: 'gho', lane: 0, wave: 1 }]; g.wave = 1; g.lives = g.maxLives = a.lives || 1e6; this.t = 0; this.acc = 0; this.wait = .1; this.script = []; this.path = null; this.ui = {};
+    const a = this.act, g = this.game = new NM.Game({ stage: ground(a.road || 'lane', a.plots || NONE, a.ground), loadout: NM.STALL_ORDER.slice(), diff: 1, seed: a.seed || 7 }); g.phase = 'wave'; g.queue = [{ t: 1e9, type: 'gho', lane: 0, wave: 1 }]; g.wave = 1; g.lives = g.maxLives = a.lives || 1e6; this.t = 0; this.acc = 0; this.wait = .1; this.script = []; this.path = null; this.ui = {};
     this.view.setGame(g); this.view.motes.length = 0; if (a.at) { const s = this.put(this.kind, a.at[0], a.at[1]); this.ui.sel = s; for (const [t, c, r] of a.mate || []) this.put(t, c, r); if (a.luck) g.mod.dice = 1; } if (a.init) a.init(this); if (a.warm !== 0) for (let i = 0; i < (a.warm || 150); i++) this.step(true);
   }
   put(type, c, r, lv = 1, spec = -1) { const g = this.game, p = g.plotAt[c + ',' + r] || (g.plotAt[c + ',' + r] = { c, r, x: c + .5, y: r + .5, stall: null }), s = g.newStall(type, p, lv, 0); s.spec = spec; g.recalc(); s.cd = .1; return s; }
@@ -66,6 +66,10 @@ class Demo {
   card(i) { const e = this.host.querySelectorAll('.card')[i]; let x = e.offsetWidth / 2, y = e.offsetHeight * .5, q = e; while (q && q !== this.host) { x += q.offsetLeft; y += q.offsetTop; q = q.offsetParent; } return [x, y]; }
 }
 
+/* 道具、地圖幫手的示範：妖怪一開始就在畫面邊上（d0），到點就用下去 */
+const cast = (o, d, more) => { if (o.stall) d.put(...o.stall); d.script = [...o.foes.map(t => [t, () => { const f = d.foe('gho', o.hp, o.d0 ?? 1); if (o.start) f.hp = f.max * (1 - o.start); }]), ...more, ...(o.more || [])].sort((x, y) => x[0] - y[0]); };
+const item = (id, t, at, o) => ({ x0: .2, warm: 0, ...o, foes: null, init(d) { cast(o, d, [[t - .9, () => { d.ui.arm = { k: 'item', id }; d.ui.ptr = { x: d.view.px(at[0]), y: d.view.py(at[1]) }; }], [t, () => { d.ui.arm = d.ui.ptr = null; d.game.useItem(id, ...at); }]]); } });
+const prop = (k, t, at, o) => ({ x0: .1, warm: 0, ...o, ground: { ...o.ground, props: [{ k, at }] }, foes: null, init(d) { const p = d.game.props[0]; cast(o, d, [[t - .7, () => { d.ui.prop = p; }], [t, () => { d.ui.prop = null; d.game.useProp(p); }]]); } });
 /* 教學用的場景 */
 const SCENE = {
   /* 餵飽的付錢離開，沒餵飽的偷供品 */
@@ -85,6 +89,16 @@ const SCENE = {
       const p = d.spot(3, 1), P = { c: 3, r: 1, x: 3.5, y: 1.5, stall: null }; d.view.openT = -99; d.path = [[2.6, p[0] + 80, p[1] + 90, 0], [3.7, p[0], p[1], 0], [4.9, p[0], p[1], 0], [5, p[0], p[1], 1], [5.3, p[0], p[1], 0], [5.9, p[0] + 80, p[1] + 60, 0]];
       d.script = [[3.7, () => { d.ui.arm = { k: 'build', type: 'boba' }; d.ui.plot = P; }], [5, () => { d.ui.arm = d.ui.plot = null; d.view.on({ t: 'build', s: d.put('boba', 3, 1) }); }], [5.15, () => d.view.text('改走這邊！', 3.5, 2.2, { size: .42, c: NM.Art.SUN, life: 1.8, pop: 1 })], ...[.1, .9, 1.7, 2.5, 3.3, 5.2, 6, 6.8, 7.6, 8.4, 9.2].map(t => [t, () => d.foe('mky', 1.6)])].sort((x, y) => x[0] - y[0]);
     } },
+  /* ── 道具 ── (名稱, 幾秒時用, 用在哪裡, 其他) */
+  ticket: item('ticket', 3.5, [3, 4.5], { road: 'home', x0: -.1, cols: 6.5, loop: 9, stall: ['boba', 2, 3], pins: d => [['供桌', 5.42, 3.06, d.t < 3.4 ? 1 : 0]], foes: [0, .4, .8, 1.2], hp: .9 }),
+  candy: item('candy', 1.3, [3.5, 4.5], { loop: 8, stall: ['boba', 4, 3], pins: d => [['黏住 4 秒', 2.7, 3.0, d.game.foes.some(f => f.held > 0) ? 1 : 0]], foes: [0, .5, 1, 1.5, 2], hp: 1 }),
+  ring: item('ring', 1.3, [3.5, 4.5], { loop: 9, stall: ['boba', 4, 3], pins: d => [['多繞 2 圈', 2.7, 3.0, d.game.foes.some(f => f.ring) ? 1 : 0]], foes: [0, .9, 1.8, 2.7, 3.6], hp: 1.5 }),
+  stand: item('stand', 1.3, [3.5, 3.5], { loop: 7.4, pins: d => [['多一個攤位格', 3.5, 3.02, d.t > 1.4 && d.t < 2.8 ? 1 : 0]], foes: [0, .9, 1.8, 2.7, 3.6, 4.5], hp: .62, more: [[2.8, d => { if (d.game.plotAt['3,3']) d.view.on({ t: 'build', s: d.put('boba', 3, 3) }); }]] }),
+  /* ── 地圖上的幫手 ── */
+  pen: prop('pen', 1, [2, 3], { loop: 8, stall: ['boba', 4, 3], pins: d => [['每隻拉住 4 秒', 1.5, 2.9, d.game.foes.some(f => f.held > 0) ? 1 : 0]], foes: [0, .5, 1, 1.5, 2], hp: .9 }),
+  chef: prop('chef', 1.1, [3, 3], { loop: 5.4, foes: [0, .4, .8, 1.2, 1.6], hp: 1, start: .9 }),
+  train: prop('train', 1.6, [1, 3], { loop: 7, foes: [0, .4, .8, 1.2, 1.6], hp: 40, ground: { track: [[-1, 4], [8, 4]] } }),
+  light: prop('light', 2.1, [1, 3], { loop: 8, stall: ['cutlet', 4, 3], foes: [0, .5, 1, 1.5, 2], hp: 1.2, pins: d => [['全部停住 4 秒', 2.6, 2.9, d.game.red > 0 && d.t > 3.5 ? 1 : 0]] }),
   /* 賺了錢就升級 */
   grow: { x0: .3, warm: 0, loop: 9.2,
     init(d) {
@@ -92,7 +106,7 @@ const SCENE = {
       const up = (lv, spec = -1) => () => { s.lv = lv; s.spec = spec; d.game.recalc(); d.view.on({ t: 'upgrade', s }); }; d.script = [[1.7, up(2)], [3.4, up(3)], [5.1, up(4, 0)], ...[.1, .8, 1.5, 2.2, 2.9, 3.6, 4.3, 5, 5.6, 6.2, 6.8].map((t, i) => [t, () => d.foe('gho', .5 + i * .11)])].sort((x, y) => x[0] - y[0]);
     } },
 };
-NM.Demo = Demo; NM.HANDPATH = HAND; NM.DEMOS = Object.keys(ACT);
+NM.DEMOX = SCENE; NM.Demo = Demo; NM.HANDPATH = HAND; NM.DEMOS = Object.keys(ACT);
 /* <canvas data-demo="boba"> 都換成會動的示範；回傳清單，畫面每一格都要呼叫 frame */
 NM.playDemos = (el, o) => [...el.querySelectorAll('canvas[data-demo]')].map(c => new Demo(c, c.dataset.demo, { host: c.closest('.show') || c.parentElement, ...o }));
 NM.demo = (kind, w, h, cls = '') => `<canvas class="demo ${cls}" data-demo="${kind}" data-w="${w}" data-h="${h}" style="width:${w}px;height:${h}px" aria-hidden="true"></canvas>`;

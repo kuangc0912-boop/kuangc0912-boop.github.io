@@ -78,19 +78,19 @@ class Poster {
 }
 
 /* ───────── 關卡地圖 ───────── */
-const SEC = 396, TOP = 26, SIDE = [-.17, .19, .16];
+const SEC = 424, TOP = 26, SIDE = [-.17, .19, .16];
 /* 每個夜市三關；奇偶夜市左右鏡射，頭目站在第三關的對面 */
-function mapNodes(W) { const cx = W / 2, w = Math.min(W, 600); return NM.STAGES.map((s, n) => ({ s, n, x: cx + SIDE[n % 3] * w * (s.world & 1 ? -1 : 1), y: TOP + s.world * SEC + 118 + (n % 3) * 102 })); }
+function mapNodes(W) { const cx = W / 2, w = Math.min(W, 600); return NM.STAGES.map((s, n) => ({ s, n, x: cx + SIDE[n % 3] * w * (s.world & 1 ? -1 : 1), y: TOP + s.world * SEC + 118 + (n % 3) * 116 })); }
 const mapHeight = () => TOP + NM.WORLDS.length * SEC + 40;
 function paintMap(cv, W, save) {
   const H = mapHeight(), d = Math.min(DPR(), Math.sqrt(12e6 / (W * H))), nodes = mapNodes(W); cv.width = W * d; cv.height = H * d; cv.style.width = W + 'px'; cv.style.height = H + 'px'; const g = cv.getContext('2d'); g.scale(d, d); g.lineCap = g.lineJoin = 'round'; const LOOK = NM.WORLD_LOOK, r = new NM.RNG(2024);
   NM.WORLDS.forEach((w, i) => { const c = LOOK[i], y = TOP + i * SEC - 26; g.fillStyle = c.edge; wavy(g, W, y - 5, H); g.fillStyle = c.ground; wavy(g, W, y, H); g.fillStyle = c.shade; for (let k = 0; k < W / 26; k++) { g.globalAlpha = .6; g.beginPath(); g.ellipse(r.range(0, W), y + r.range(40, SEC), r.range(26, 70), r.range(10, 24), 0, 0, TAU); g.fill(); } g.globalAlpha = 1; });
-  const open = nodes.findIndex(o => !save.stars[o.s.id]), last = save.all ? 11 : open < 0 ? 11 : open, path = to => { const p = new Path2D(); p.moveTo(nodes[0].x, -20); const P = [{ x: nodes[0].x + 30, y: -20 }, ...nodes.slice(0, to + 1)]; if (to === 11) P.push({ x: W / 2, y: H + 30 }); p.moveTo(P[0].x, P[0].y); for (let i = 1; i < P.length; i++) { const a = P[i - 1], b = P[i], m = (a.y + b.y) / 2; p.bezierCurveTo(a.x, m, b.x, m, b.x, b.y); } return p; };
-  const full = path(11), st = (p, c, w) => { g.strokeStyle = c; g.lineWidth = w; g.stroke(p); }; st(full, 'rgba(20,10,30,.45)', 40); st(full, '#8a7a72', 32); st(full, '#a59488', 25); const done = path(last); st(done, '#7a4a2a', 36); st(done, '#ecce9d', 26); g.setLineDash([1, 13]); st(done, 'rgba(140,84,40,.5)', 5); g.setLineDash([]);
+  const open = nodes.findIndex(o => !save.stars[o.s.id]), end = nodes.length - 1, last = save.all || open < 0 ? end : open, path = to => { const p = new Path2D(); p.moveTo(nodes[0].x, -20); const P = [{ x: nodes[0].x + 30, y: -20 }, ...nodes.slice(0, to + 1)]; if (to === end) P.push({ x: W / 2, y: H + 30 }); p.moveTo(P[0].x, P[0].y); for (let i = 1; i < P.length; i++) { const a = P[i - 1], b = P[i], m = (a.y + b.y) / 2; p.bezierCurveTo(a.x, m, b.x, m, b.x, b.y); } return p; };
+  const full = path(end), st = (p, c, w) => { g.strokeStyle = c; g.lineWidth = w; g.stroke(p); }; st(full, 'rgba(20,10,30,.45)', 40); st(full, '#8a7a72', 32); st(full, '#a59488', 25); const done = path(last); st(done, '#7a4a2a', 36); st(done, '#ecce9d', 26); g.setLineDash([1, 13]); st(done, 'rgba(140,84,40,.5)', 5); g.setLineDash([]);
   /* 佈景：避開節點與道路 */
   const items = [], near = (x, y, q) => items.some(o => Math.abs(o.x - x) < q && Math.abs(o.y - y) < q * .8), roadX = y => { let a = nodes[0], b = nodes[0]; for (const n of nodes) { if (n.y <= y) a = n; if (n.y >= y) { b = n; break; } b = n; } if (a === b) return a.x; const k = (y - a.y) / (b.y - a.y); return a.x + (b.x - a.x) * (k * k * (3 - 2 * k)); };
   NM.WORLDS.forEach((w, i) => { const c = LOOK[i], y0 = TOP + i * SEC; for (let k = 0; k < 26 + W / 26; k++) { const x = r.range(14, W - 14), y = r.range(y0 + 66, y0 + SEC - 6), rx = roadX(y), big = r.chance(.62); if (x < 170 && y < y0 + 92 || Math.abs(x - rx) < (big ? 92 : 76) || nodes.some(n => Math.abs(n.x - x) < 98 && y > n.y - 44 && y < n.y + 74) || near(x, y, big ? 62 : 44)) continue; items.push({ x, y, k: big ? (r.chance(.24) ? c.house : r.pick(c.trees)) : r.pick(c.bits), s: big ? 1.05 : .84, v: r.int(3) }); } });
-  nodes.forEach(n => { if (n.n % 3 !== 2) return; const boss = ['kng', 'tig', 'nia', 'tao'][n.s.world], side = n.x < W / 2 ? 1 : -1; items.push({ x: clamp(n.x + side * 150, 64, W - 64), y: n.y + 34, boss, mood: save.stars[n.s.id] ? 2 : 0, s: 1.02 }); });
+  nodes.forEach(n => { if (n.n % 3 !== 2) return; const boss = ['kng', 'tig', 'nia', 'tao', 'snk', 'niu'][n.s.world], side = n.x < W / 2 ? 1 : -1; items.push({ x: clamp(n.x + side * 150, 64, W - 64), y: n.y + 34, boss, mood: save.stars[n.s.id] ? 2 : 0, s: 1.02 }); });
   items.sort((a, b) => a.y - b.y); for (const o of items) { if (!o.boss && items.some(b => b.boss && Math.abs(b.x - o.x) < 76 && Math.abs(b.y - 30 - o.y) < 70)) continue; g.save(); g.translate(o.x, o.y); g.scale(o.s, o.s); if (o.boss) { A.F(g, A.E(0, 0, 42, 11), 'rgba(20,14,34,.3)'); A.Y[o.boss](g, o.mood); } else A.D[o.k](g, o.v); g.restore(); }
   return { H, nodes };
 }

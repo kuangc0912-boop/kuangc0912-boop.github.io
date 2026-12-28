@@ -43,6 +43,29 @@ const TOOLS = {
   extra: { name: '加菜', how: '點一台攤位，6 秒內快 2.4 倍。' },
 };
 
+/* ───────── 道具 ─────────
+ * 用代幣買，每一關最多用 BAG 個。how 一句話講效果；tip 是準備使用時的提示；use 講什麼時候用
+ */
+const BAG = 3;
+const ITEMS = {
+  ticket: { name: '回頭券', role: '送回入口', price: 60, r: 1.3, how: '把一圈妖怪送回入口，再吃一次。頭目退回一半的路。', use: '快被偷吃的時候用。', tip: '點一群妖怪，把牠們送回入口' },
+  candy: { name: '麥芽糖', role: '黏住', price: 40, r: .75, hold: 4, last: 12, how: '黏在路上 12 秒。經過的妖怪都停住 4 秒，頭目也會。', use: '黏在攤位最多的地方。', tip: '點路上，把麥芽糖黏在那裡' },
+  ring: { name: '圓環', role: '多繞路', price: 80, how: '蓋在直的路上。每隻妖怪都要多繞 2 圈才能走。這一關一直有效。', use: '蓋在攤位最多的地方。', tip: '點直的路，把圓環蓋在那裡' },
+  stand: { name: '加開攤位', role: '多一格', price: 50, how: '把路旁的空地變成攤位格。樹、房子、水面都可以。', use: '好位子不夠的時候用。', tip: '點亮起來的空地，多一個攤位格' },
+  lucky: { name: '紅包', role: '拿錢', price: 30, coins: 150, how: '馬上拿到 150 元。', use: '差一點錢就能升級的時候用。', tip: '' },
+};
+const ITEM_ORDER = ['ticket', 'candy', 'ring', 'stand', 'lucky'];
+
+/* ───────── 地圖機關 ─────────
+ * 站在地圖上，付錢才會動。cost 價錢；cd 用完要休息幾秒；tap 要點哪裡；ask 是按鈕上的字
+ */
+const PROPS = {
+  chef: { name: '總鋪師', tap: '點總鋪師', cost: 400, every: 10, pct: .12, boss: .05, ask: '請他開桌', how: '每 10 秒上一道菜。全場的妖怪都飽 12%，頭目飽 5%。', use: '很貴，但付一次，這一關一直有效。', on: '開桌中，每 10 秒上一道菜。' },
+  pen: { name: '愛心筆', tap: '點賣筆的人', cost: 50, n: 8, hold: 4, r: 1.35, last: 25, cd: 30, ask: '請他幫忙', how: '接下來經過的 8 隻妖怪，每隻都被他拉住 4 秒，頭目也會。', use: '妖怪走近他之前再付錢。', on: '正在拉人。' },
+  train: { name: '小火車', tap: '點平交道', cost: 90, bell: 1, run: 1.7, cd: 35, ask: '叫火車來', how: '把鐵軌上的妖怪全部載回入口。頭目只載回一半的路。', use: '等妖怪走到鐵軌上再叫。', on: '火車來了！' },
+  light: { name: '小綠人', tap: '點紅綠燈', cost: 70, red: 4, cd: 35, ask: '按紅燈', how: '紅燈 4 秒，走路的妖怪全部停下來，頭目也會。', use: '妖怪擠在攤位旁邊的時候按。', on: '紅燈！' },
+};
+
 /* ───────── 攤位 ─────────
  * short 是卡片上的短名；role 兩三個字講效果；how 一句白話講效果，{slow} 這類會換成那一級的數字；use 講什麼時候用；desc 是一句有味道的介紹
  * cost: [蓋, 升2, 升3, 升4(二選一)]；陣列數值依等級 1/2/3
@@ -171,16 +194,29 @@ const FOES = {
     desc: '讓旁邊的妖怪走快 28%。餵飽她不會拿到錢。', lore: '傳說她拿冥紙買肉粽，所以付不出真錢。' },
   chr: { name: '椅仔姑', hp: 240, spd: 0.8, coin: 14, cost: 1, gap: 2.4, r: 0.28, love: 'sweet', aura: 'shield',
     desc: '每 5 秒幫旁邊的妖怪加一層保護罩。要先餵飽她。', lore: '坐在竹椅上的小女孩。' },
-  kng: { name: '大肚鬼王', hp: 4600, spd: 0.5, coin: 90, cost: 8, gap: 1, r: 0.6, love: 'salty', boss: true, split: ['fat', 2],
+  wug: { name: '五鬼', hp: 120, spd: 1.05, coin: 7, cost: 1, gap: 0.45, r: 0.23, love: 'salty', steal: 3,
+    desc: '一次來五隻。邊走邊拿你的錢，餵飽就會還你。', lore: '專門幫人搬錢的五個小鬼，這次搬到你的攤位來。' },
+  ltn: { name: '天燈仔', hp: 105, spd: 0.42, coin: 9, cost: 1, gap: 1.0, r: 0.26, love: 'spicy', hate: 'icy', flammable: true, fly: true,
+    desc: '不走路，直直飛向供桌。被麻辣鍋燒到，效果加倍。', lore: '願望太重飛不高，乾脆下來找吃的。' },
+  otw: { name: '加班鬼', hp: 330, spd: 0.68, coin: 14, cost: 1, gap: 1.1, r: 0.28, love: 'icy', hate: 'spicy', hurry: true,
+    desc: '越走越快。被停住一次，就會變回原來的速度。', lore: '走到哪都說：再等我五分鐘。' },
+  jin: { name: '金魅', hp: 380, spd: 0.8, coin: 16, cost: 1, gap: 2.4, r: 0.28, love: 'sweet', hate: 'spicy', aura: 'clean',
+    desc: '幫旁邊的妖怪擦乾淨，讓牠們不會變慢、也不會被凍住或打暈。要先餵飽她。', lore: '幫人打掃屋子的鬼，一點灰塵都不留。' },
+  skn: { name: '蛇皮', hp: 1, spd: 0, coin: 0, cost: 0, gap: 1, r: 0.4, decoy: true, desc: '蛇郎君脫下來的皮。攤位會先餵它。' },
+  kng: { name: '大肚鬼王', hp: 4600, spd: 0.5, coin: 90, cost: 5, gap: 1, r: 0.6, love: 'salty', boss: true, split: ['fat', 2],
     title: '廟口的無底洞', desc: '頭目。吃飽後會跑出兩隻大肚鬼。' },
-  tig: { name: '虎姑婆', hp: 10000, spd: 0.5, coin: 140, cost: 10, gap: 1, r: 0.62, love: 'salty', hate: 'icy', boss: true, roar: true,
+  tig: { name: '虎姑婆', hp: 10000, spd: 0.5, coin: 140, cost: 5, gap: 1, r: 0.62, love: 'salty', hate: 'icy', boss: true, roar: true,
     title: '乖，讓姑婆看看你的手指頭', desc: '頭目。每隔幾秒大吼，附近的攤位會停住 2 秒多。離她遠的不受影響。' },
-  nia: { name: '年獸', hp: 15000, spd: 0.62, coin: 180, cost: 10, gap: 1, r: 0.66, love: 'spicy', hate: 'icy', boss: true, charge: true,
+  nia: { name: '年獸', hp: 15000, spd: 0.62, coin: 180, cost: 5, gap: 1, r: 0.66, love: 'spicy', hate: 'icy', boss: true, charge: true,
     title: '怕鞭炮、怕紅色，就是不怕胖', desc: '頭目。會突然往前衝。放鞭炮能讓牠停下來，威力還有 3 倍。' },
-  tao: { name: '饕餮', hp: 21000, spd: 0.42, coin: 300, cost: 20, gap: 1, r: 0.76, boss: true, devour: true,
+  tao: { name: '饕餮', hp: 21000, spd: 0.42, coin: 300, cost: 6, gap: 1, r: 0.76, boss: true, devour: true,
     title: '貪吃到把自己身體都吃掉的上古凶獸', desc: '頭目。會吃掉旁邊的小妖怪來補血。先把牠旁邊的餵飽。' },
+  snk: { name: '蛇郎君', hp: 26000, spd: 0.52, coin: 240, cost: 6, gap: 1, r: 0.62, love: 'sweet', hate: 'spicy', boss: true, shed: true,
+    title: '帶著聘禮來的，只是有點餓', desc: '頭目。每隔幾秒脫一層皮，攤位會先餵那層皮。用一次餵一群的攤位，兩個都吃得到。' },
+  niu: { name: '地牛', hp: 40000, spd: 0.4, coin: 400, cost: 6, gap: 1, r: 0.76, love: 'icy', hate: 'spicy', boss: true, quake: true,
+    title: '睡到一半肚子餓，翻了個身', desc: '頭目。每隔幾秒翻身，震歪 3 台攤位。點一下歪掉的攤位，馬上扶正。' },
 };
-const FOE_ORDER = ['gho', 'mky', 'ppr', 'fat', 'wtr', 'jsh', 'hat', 'fsh', 'pky', 'chr', 'lin', 'kng', 'tig', 'nia', 'tao'];
+const FOE_ORDER = ['gho', 'mky', 'ppr', 'fat', 'wtr', 'jsh', 'hat', 'fsh', 'pky', 'chr', 'lin', 'wug', 'ltn', 'otw', 'jin', 'kng', 'tig', 'nia', 'tao', 'snk', 'niu'];
 
 /* ───────── 英雄 ───────── */
 const HEROES = {
@@ -243,7 +279,7 @@ const PERKS = [
 
 /* ───────── 難度（小辣、中辣、大辣） ───────── */
 const SPICE = [
-  { id: 0, name: '小辣', desc: '簡單：妖怪食量少 25%，走得慢', hp: 0.75, spd: 0.94, token: 0.8 },
+  { id: 0, name: '小辣', desc: '簡單：妖怪比較快飽，走得慢', hp: 0.7, day: 0.75, spd: 0.94, token: 0.8 },
   { id: 1, name: '中辣', desc: '普通', hp: 1, spd: 1, token: 1 },
   { id: 2, name: '大辣', desc: '困難：妖怪食量多 50%，走得快，代幣 1.6 倍', hp: 1.5, spd: 1.06, token: 1.6 },
 ];
@@ -251,88 +287,123 @@ const SPICE = [
 /* ───────── 地圖 ─────────
  * map 字元：# 路  o 攤位格  T 樹  h 店面  W 水  . 空地（自動擺小物）
  * edges: 每段路的轉折點；next 有兩個以上就是岔路，第一個是沒被香味吸引時走的路
+ * props: 地圖機關；track: 鐵軌（= 是鐵軌經過的空地）；day: 今日特餐用的食量和成長（調難之前的數字）
  */
 const WORLDS = [
   { id: 'temple', name: '廟口夜市' },
   { id: 'harbor', name: '漁港夜市' },
   { id: 'hill',   name: '山城老街' },
   { id: 'spirit', name: '鬼月普渡' },
+  { id: 'rail',   name: '鐵道老街' },
+  { id: 'city',   name: '鬧區夜市' },
 ];
 
 const STAGES = [
-  { id: '1-1', world: 0, name: '開張大吉', coins: 170, hp: 1.3, slope: 0.68, nocards: true, unlock: ['boba', 'cutlet'], hint: '先擺攤位，再按開始',
+  { id: '1-1', world: 0, name: '開張大吉', coins: 170, hp: 1.3, hot: 1.1, slope: 0.68, day: [1.3, 0.68], nocards: true, unlock: ['boba', 'cutlet'], hint: '先擺攤位，再按開始',
     map: ['T.#..hh.', '.o#o...T', '..####o.', '.T.oo#..', 'T.o.o#o.', '.o####..', '..#oo..T', '.o#.oo..', 'T.####..', '......T.'],
     edges: { a: { p: [[2, -1], [2, 2], [5, 2], [5, 5], [2, 5], [2, 8], [5, 8]] } }, spawns: ['a'],
     waves: ['gho5', 'gho9', 'mky6 gho5', 'gho9 &mky6', 'fat1 &gho9', 'gho12/.45 &mky9 fat2'] },
 
-  { id: '1-2', world: 0, name: '人擠人', coins: 180, hp: 1.12, slope: 0.79, unlock: ['ice'], hint: '紙紮人一次來很多，用雞排和剉冰一次餵一群',
+  { id: '1-2', world: 0, name: '人擠人', coins: 180, hp: 1.12, slope: 0.79, day: [1.12, 0.79], unlock: ['ice'], hint: '紙紮人一次來很多，用雞排和剉冰一次餵一群',
     map: ['T.hh.#..', '.oo.o#o.', '.#####..', '.#oooo.T', '.#.o....', '.######.', 'T..oo.#o', '.oo.o.#.', '.######.', '.#o.T...'],
     edges: { a: { p: [[5, -1], [5, 2], [1, 2], [1, 5], [6, 5], [6, 8], [1, 8], [1, 9]] } }, spawns: ['a'],
     waves: ['gho7', 'ppr14', 'mky7 gho5', 'ppr16 &gho7', 'fat1 &gho8', 'mky10 &ppr14', 'fat2 &gho10', 'ppr30/.2 &mky12 fat3'] },
 
-  { id: '1-3', world: 0, name: '無底洞上門', coins: 190, hp: 1.2, slope: 0.8, unlock: ['stinky'], hint: '大肚鬼愛吃鹹的，多擺幾台雞排',
+  { id: '1-3', world: 0, name: '無底洞上門', coins: 190, hp: 1.2, slope: 0.8, day: [1.2, 0.8], unlock: ['stinky'], hint: '大肚鬼愛吃鹹的，多擺幾台雞排', props: [{ k: 'pen', at: [5, 4] }],
     map: ['.#..hh..', 'o#oo.o.T', '.######.', 'T.oo.o#.', '.####.#o', '.#oo#.#.', 'o#.o#o#.', '.#..###.', 'o#o.oo..', '.#..T..T'],
     edges: { a: { p: [[1, -1], [1, 2], [6, 2], [6, 7], [4, 7], [4, 4], [1, 4], [1, 9]] } }, spawns: ['a'],
     waves: ['gho9', 'mky9', 'fat2 gho5', 'ppr22 &gho6', 'mky10 &fat2', 'gho16/.4', 'ppr24 &mky9', 'fat4/1.3 gho6', 'kng1 &gho12 ppr16 mky6'] },
 
-  { id: '2-1', world: 1, name: '香味引路', coins: 210, hp: 1.15, slope: 0.36, unlock: ['sausage'], hint: '有兩條路，妖怪會往愛吃的那邊走',
+  { id: '2-1', world: 1, name: '香味引路', coins: 210, hp: 1.15, slope: 0.36, day: [1.15, 0.36], lift: [1.84, 2.07, 1.09, 1.95, 1.03, 1.72, 1.49, 1.38, 1.15], unlock: ['sausage'], hint: '有兩條路，妖怪會往愛吃的那邊走',
     map: ['T..#...T', '..o#o...', 'W.o####.', 'WWo#oo#o', 'WW.#oo#.', 'W.o#oo#o', '..o####.', '..o#oo..', 'T..###..', 'WWW.o..T'],
     edges: { a: { p: [[3, -1], [3, 2]], next: ['s', 'l'] }, s: { p: [[3, 2], [3, 6]], next: ['z'] },
       l: { p: [[3, 2], [6, 2], [6, 6], [3, 6]], next: ['z'] }, z: { p: [[3, 6], [3, 8], [5, 8]] } }, spawns: ['a'],
     waves: ['gho8', 'mky8', 'wtr4 gho5', 'mky8 &ppr12', 'fat2 &wtr3', 'mky12/.4 gho6', 'wtr6 &ppr14', 'fat3 &mky8', 'wtr7 &fat2 mky12/.35'] },
 
-  { id: '2-2', world: 1, name: '兩邊排隊', coins: 230, hp: 1.05, slope: 0.3, unlock: ['tanghulu'], hint: '妖怪會從兩個入口一起來',
+  { id: '2-2', world: 1, name: '兩邊排隊', coins: 230, hp: 1.05, hot: 1.3, slope: 0.3, day: [1.05, 0.3], lift: [1.71, 0.91, 1.02, 1.44, 0.91, 1.02, 1.34, 1.39, 0.96, 1.18], unlock: ['tanghulu'], hint: '妖怪會從兩個入口一起來',
     map: ['.#.hh.#.', 'o#oWWo#o', '.#.WW.#.', 'o######o', '..o#o...', '.######.', 'o#oo.o#.', '.#.oo.#o', '.######.', 'T.o#o..T'],
     edges: { a: { p: [[1, -1], [1, 3], [3, 3]], next: ['m'] }, b: { p: [[6, -1], [6, 3], [3, 3]], next: ['m'] },
       m: { p: [[3, 3], [3, 5]], next: ['l', 'r'] }, l: { p: [[3, 5], [1, 5], [1, 8], [3, 8]], next: ['z'] },
       r: { p: [[3, 5], [6, 5], [6, 8], [3, 8]], next: ['z'] }, z: { p: [[3, 8], [3, 9]] } }, spawns: ['a', 'b'],
     waves: ['gho10', 'jsh4 gho6', 'mky12', 'wtr6 &ppr14', 'jsh6 &gho8', 'fat4', 'mky10 &jsh5', 'ppr30/.2 wtr6', 'fat4 &jsh6', 'jsh8 &mky10 fat3'] },
 
-  { id: '2-3', world: 1, name: '虎姑婆來了', coins: 250, hp: 1.2, slope: 0.48, unlock: ['hawker'], hint: '虎姑婆一吼，附近的攤位就會停住',
+  { id: '2-3', world: 1, name: '虎姑婆來了', coins: 250, hp: 1.2, slope: 0.48, day: [1.2, 0.48], lift: [1.95, 0.98, 0.98, 1.03, 1.32, 0.98, 1.21, 1.32, 1.03, 1.03], unlock: ['hawker'], hint: '虎姑婆一吼，附近的攤位就會停住', props: [{ k: 'pen', at: [5, 5] }],
     map: ['.o..o..T', '#######.', 'W.ooo.#o', 'W######.', 'o#.oo.#o', '.#oo..#.', 'W######o', 'WW.oo.#.', 'W.#####.', '..#o.o.T'],
     edges: { a: { p: [[-1, 1], [6, 1], [6, 3]], next: ['s', 'l'] }, s: { p: [[6, 3], [6, 6]], next: ['z'] },
       l: { p: [[6, 3], [1, 3], [1, 6], [6, 6]], next: ['z'] }, z: { p: [[6, 6], [6, 8], [2, 8], [2, 9]] } }, spawns: ['a'],
     waves: ['gho12/.6', 'mky10 &ppr12', 'jsh5 gho4', 'wtr7 &gho8', 'fat4 &mky6', 'jsh7 &wtr5', 'ppr30/.2 &fat3', 'mky16/.35 jsh6', 'fat5 &wtr6', 'tig1 &jsh6 mky10'] },
 
-  { id: '3-1', world: 2, name: '山路十八彎', coins: 260, hp: 1.25, slope: 0.95, unlock: ['soda'], hint: '魔神仔會隱形，要帶糖葫蘆攤',
+  { id: '3-1', world: 2, name: '山路十八彎', coins: 260, hp: 1.25, slope: 0.95, day: [1.25, 0.95], lift: [1.84, 1.14, 1.35, 0.97, 0.92, 0.97, 1.14, 0.97, 0.92, 0.92], unlock: ['soda'], hint: '魔神仔會隱形，要帶糖葫蘆攤',
     map: ['T..o..#.', '.######.', 'T#oooo..', '.######o', '.o.oo.#.', 'o######.', '.#oo.o.T', '.######.', 'T.o.oo#o', 'hh....#.'],
     edges: { a: { p: [[6, -1], [6, 1], [1, 1], [1, 3], [6, 3], [6, 5], [1, 5], [1, 7], [6, 7], [6, 9]] } }, spawns: ['a'],
     waves: ['gho14/.5', 'hat6', 'mky12 &gho6', 'jsh7 &hat4', 'fat5', 'hat9', 'wtr8 &ppr16', 'jsh8 &mky10', 'hat8 &fat4', 'fat5 &hat8 jsh8'] },
 
-  { id: '3-2', world: 2, name: '挑嘴的妖怪', coins: 270, hp: 1.25, slope: 0.45, unlock: ['hotpot'], hint: '挑嘴鬼會一直換口味，四種口味都要帶',
+  { id: '3-2', world: 2, name: '挑嘴的妖怪', coins: 270, hp: 1.25, slope: 0.45, day: [1.25, 0.45], lift: [1.95, 1.09, 1.32, 1.26, 1.61, 0.98, 1.32, 1.15, 1.26, 1.09, 1.03], unlock: ['hotpot'], hint: '挑嘴鬼會一直換口味，四種口味都要帶', props: [{ k: 'pen', at: [3, 3] }],
     map: ['T.o#o..T', '.######.', 'o#oo..#o', '.#..oo#.', '.######.', '.oo#oo.T', 'T.o####.', '..o#oo#o', '...####.', 'hh.#.o..'],
     edges: { a: { p: [[3, -1], [3, 1]], next: ['l', 'r'] }, l: { p: [[3, 1], [1, 1], [1, 4], [3, 4]], next: ['m'] },
       r: { p: [[3, 1], [6, 1], [6, 4], [3, 4]], next: ['m'] }, m: { p: [[3, 4], [3, 6]], next: ['s', 'g'] },
       s: { p: [[3, 6], [3, 8]], next: ['z'] }, g: { p: [[3, 6], [6, 6], [6, 8], [3, 8]], next: ['z'] }, z: { p: [[3, 8], [3, 9]] } }, spawns: ['a'],
     waves: ['gho14/.5', 'pky4', 'fsh5 &gho6', 'hat8 &mky6', 'pky5 &ppr16', 'fsh7', 'jsh8 &wtr6', 'fat5 &hat6', 'pky7 &mky10', 'fsh8 &jsh6', 'fat5 &pky6 fsh6'] },
 
-  { id: '3-3', world: 2, name: '年獸下山', coins: 290, hp: 1.3, slope: 1.15, unlock: [], hint: '鞭炮留著對付年獸',
+  { id: '3-3', world: 2, name: '年獸下山', coins: 290, hp: 1.3, slope: 1.15, day: [1.3, 1.15], lift: [1.95, 2.18, 2.53, 1.15, 1.38, 1.21, 1.72, 1.15, 2.3, 1.49, 2.18], unlock: [], hint: '鞭炮留著對付年獸', props: [{ k: 'chef', at: [4, 2] }],
     map: ['..o..o.T', '.######.', 'o#o..o#.', '#####o#o', 'o#oo#.#.', '.#oo#.#o', '.#..#o#.', '.####.#o', '..o..o#.', 'Thh...#.'],
     edges: { a: { p: [[-1, 3], [4, 3], [4, 7], [1, 7], [1, 1], [6, 1], [6, 9]] } }, spawns: ['a'],
     waves: ['mky14/.4', 'jsh8 &gho8', 'hat9 &ppr16', 'fsh8', 'fat6 &mky8', 'pky6 &wtr6', 'jsh10 &hat6', 'fsh8 &fat4', 'ppr40/.16 &pky5', 'hat10 &fsh6 fat4', 'nia1 &mky12 jsh8'] },
 
-  { id: '4-1', world: 3, name: '中元搶孤', coins: 310, hp: 1.3, slope: 0.5, unlock: [], hint: '椅仔姑會幫別的妖怪加保護罩，先餵飽她',
+  { id: '4-1', world: 3, name: '中元搶孤', coins: 310, hp: 1.3, slope: 0.5, day: [1.3, 0.5], lift: [1.88, 1.27, 1.21, 1.55, 1.66, 1.05, 1.16, 1.16, 1.21, 0.99, 1.05], unlock: [], hint: '椅仔姑會幫別的妖怪加保護罩，先餵飽她', props: [{ k: 'pen', at: [4, 2] }],
     map: ['.oo..oo.', '########', '..o#.o..', '.######.', 'o#oo..#o', '.#..oo#.', '.######.', '.oo#oo.T', 'T.o####.', '....o.#.'],
     edges: { a: { p: [[-1, 1], [3, 1]], next: ['m'] }, b: { p: [[8, 1], [3, 1]], next: ['m'] }, m: { p: [[3, 1], [3, 3]], next: ['l', 'r'] },
       l: { p: [[3, 3], [1, 3], [1, 6], [3, 6]], next: ['z'] }, r: { p: [[3, 3], [6, 3], [6, 6], [3, 6]], next: ['z'] },
       z: { p: [[3, 6], [3, 8], [6, 8], [6, 9]] } }, spawns: ['a', 'b'],
     waves: ['gho18/.4', 'chr1 &mky12', 'jsh9 &wtr6', 'chr2 &fat5', 'hat10 &ppr18', 'fsh9 &chr1', 'pky8', 'fat6 &chr2 jsh6', 'wtr12 &mky12', 'chr3 &fsh8 hat8', 'fat8 &chr3 pky6'] },
 
-  { id: '4-2', world: 3, name: '三條街', coins: 330, hp: 1.3, slope: 0.4, unlock: [], hint: '有三條路，用口味決定誰走哪條',
+  { id: '4-2', world: 3, name: '三條街', coins: 330, hp: 1.3, hot: 1.35, slope: 0.4, day: [1.3, 0.4], lift: [1.86, 1.37, 0.93, 1.09, 1.09, 1.42, 0.98, 0.93, 1.2, 1.09, 0.98, 1.04], unlock: [], hint: '有三條路，用口味決定誰走哪條', props: [{ k: 'chef', at: [6, 8] }],
     map: ['T.o#o..T', '..o#o...', '.######.', 'o#o#oo#o', '.#.#.o#.', 'o#o#o.#o', '.######.', '.oo#o...', 'T..###..', '...o.#.T'],
     edges: { a: { p: [[3, -1], [3, 2]], next: ['m', 'l', 'r'] }, m: { p: [[3, 2], [3, 6]], next: ['z'] },
       l: { p: [[3, 2], [1, 2], [1, 6], [3, 6]], next: ['z'] }, r: { p: [[3, 2], [6, 2], [6, 6], [3, 6]], next: ['z'] },
       z: { p: [[3, 6], [3, 8], [5, 8], [5, 9]] } }, spawns: ['a'],
     waves: ['mky16/.35', 'lin1 &gho14/.4', 'jsh10 &chr1', 'hat10 &fsh5', 'lin2 &fat5', 'pky8 &ppr20', 'wtr12 &lin1', 'fsh10 &chr2', 'fat7 &hat8', 'lin2 &jsh12 mky12', 'chr2 &pky8 fsh7', 'fat10 &lin2 fsh6 &hat12'] },
 
-  { id: '4-3', world: 3, name: '饕餮的最後一餐', coins: 350, hp: 1.35, slope: 0.85, unlock: [], hint: '饕餮會吃小妖怪補血，先把牠旁邊的餵飽',
+  { id: '4-3', world: 3, name: '饕餮的最後一餐', coins: 350, hp: 1.35, slope: 0.85, day: [1.35, 0.85], lift: [1.95, 1.09, 1.09, 1.21, 1.15, 1.03, 2.3, 1.03, 1.03, 1.15, 1.21, 2.18, 2.3], unlock: [], hint: '饕餮會吃小妖怪補血，先把牠旁邊的餵飽', props: [{ k: 'pen', at: [5, 5] }, { k: 'chef', at: [2, 6] }],
     map: ['T....o#.', '.####.#o', 'o#oo#o#.', '.#oo#.#o', 'o#..#o#.', '.#.o#.#o', 'o#.o..#.', '.#.o.o#.', '.######.', 'T..o..o.'],
     edges: { a: { p: [[6, -1], [6, 8], [1, 8], [1, 1], [4, 1], [4, 5]] } }, spawns: ['a'],
     waves: ['gho20/.35', 'hat10 &mky10', 'fsh10', 'chr2 &jsh10', 'fat8 &lin1', 'pky10', 'tig1 &ppr30/.2', 'wtr11 &chr1', 'fsh12 &hat8', 'lin2 &fat8 &chr2', 'jsh14/.6 &pky8', 'nia1 &mky16/.4', 'tao1 &gho16/1 mky14/.8 fat5'] },
+
+  { id: '5-1', world: 4, name: '火車開進來', coins: 360, hp: 1.4, slope: .55, lift: [1.84, 2.18, 1.95, 1.95, 1.95, 1.9, 1.32, 1.72, 1.61, 1.55, 1.49], unlock: [], hint: '等妖怪走上鐵軌，再叫小火車載牠們回去', track: [[-1, 5], [8, 5]], props: [{ k: 'train', at: [0, 4] }],
+    map: ['T#..hh.T', '.#oo.o..', 'o######.', '.oo..o#o', '...oo.#.', '=######=', '.#oo.oo.', 'o#.....T', '.######o', 'T.oo..#.'],
+    edges: { a: { p: [[1, -1], [1, 2], [6, 2], [6, 5], [1, 5], [1, 8], [6, 8], [6, 9]] } }, spawns: ['a'],
+    waves: ['gho20/.35', 'wug10', 'jsh10 &mky10', 'fat6 &wug10', 'hat12 &gho10', 'wug15/.35 &fsh6', 'pky8 &chr1', 'wtr12 &wug10', 'fat8 &lin1 mky16/.35', 'fsh10 &wug15', 'jsh14/.6 &hat10 fat6 &wug10'] },
+
+  { id: '5-2', world: 4, name: '天燈滿天', coins: 380, hp: 1.4, slope: .45, lift: [1.78, 1.78, 1.56, 1.45, 1.17, 1.28, 1.12, 1.34, 1.45, 1.12, 1.17, 1.34], unlock: [], hint: '天燈仔直直飛向供桌，要在牠們飛過的地方擺攤位', track: [[4, -1], [4, 10]], props: [{ k: 'train', at: [5, 0] }, { k: 'pen', at: [3, 2] }],
+    map: ['T.o.=..T', '########', '.oo.#oo.', 'T..o#o.T', 'T..o#o.T', '.T.o#o..', '.######.', 'o#oo=o#o', '.######.', 'T.o.#o.T'],
+    edges: { a: { p: [[-1, 1], [4, 1]], next: ['m'] }, b: { p: [[8, 1], [4, 1]], next: ['m'] }, m: { p: [[4, 1], [4, 6]], next: ['l', 'r'] },
+      l: { p: [[4, 6], [1, 6], [1, 8], [4, 8]], next: ['z'] }, r: { p: [[4, 6], [6, 6], [6, 8], [4, 8]], next: ['z'] }, z: { p: [[4, 8], [4, 9]] } }, spawns: ['a', 'b'],
+    waves: ['mky18/.35', 'ltn8', 'jsh12 &wug10', 'ltn10 &fat5', 'hat12 &fsh6', 'pky8 &ltn8', 'wug20/.3 &chr2', 'ltn14/.8 &wtr10', 'fat8 &lin2', 'fsh12 &ltn10', 'jsh14/.6 &chr2 wug15', 'ltn18/.7 &fat8 hat12'] },
+
+  { id: '5-3', world: 4, name: '蛇郎君提親', coins: 400, hp: 1.4, slope: .6, lift: [1.69, 1.06, 1.27, 0.9, 1.27, 1.01, 2.33, 1.01, 0.9, 1.27, 1.16, 1.27, 1.8], unlock: [], hint: '用甜的把蛇郎君引上鐵軌，再叫小火車', track: [[-1, 4], [8, 4]], props: [{ k: 'train', at: [0, 3] }, { k: 'chef', at: [3, 7] }],
+    map: ['T.o..o..', '#######.', '.o#oo.#o', '.o#.oo#.', '==#####=', '.o#o.o.T', 'T.#####.', '..o.oo#o', '...####.', 'T.o#o.oT'],
+    edges: { a: { p: [[-1, 1], [2, 1]], next: ['s', 'l'] }, s: { p: [[2, 1], [2, 4]], next: ['z'] }, l: { p: [[2, 1], [6, 1], [6, 4], [2, 4]], next: ['z'] },
+      z: { p: [[2, 4], [2, 6], [6, 6], [6, 8], [3, 8], [3, 9]] } }, spawns: ['a'],
+    waves: ['gho22/.33', 'wug15', 'ltn10 &mky12', 'jsh12 &chr2', 'fat8 &wug10', 'fsh12 &hat8', 'kng1 &ppr30/.2', 'pky10 &ltn8', 'wtr14 &lin2', 'wug20/.3 &fat8', 'jsh14/.6 &ltn12', 'hat14 &fsh8 chr2', 'snk1 &gho16/.9 mky14/.8 wug15'] },
+
+  { id: '6-1', world: 5, name: '紅綠燈路口', coins: 400, hp: 1.45, slope: .55, lift: [1.84, 1.95, 2.3, 2.3, 2.3, 1.95, 1.26, 1.84, 1.61, 1.49, 1.61, 1.26], unlock: [], hint: '妖怪都擠在路口的時候，按紅燈', props: [{ k: 'light', at: [2, 7] }],
+    map: ['hh..#..T', 'h..o#o..', '.oo.#oo.', '.######.', '.#oo#o#o', 'o#..#.#.', '.####o#o', '.o.oo.#.', 'T..####o', 'hh.#o.oT'],
+    edges: { a: { p: [[4, -1], [4, 6], [1, 6], [1, 3], [6, 3], [6, 8], [3, 8], [3, 9]] } }, spawns: ['a'],
+    waves: ['mky20/.33', 'otw8', 'jsh12 &ppr20', 'otw10 &gho12', 'fat8 &wug10', 'hat14 &otw6', 'fsh12 &chr2', 'otw14/.9 &mky14', 'pky10 &lin1', 'wtr14 &otw8', 'fat10 &wug15', 'otw16/.8 &jsh12 fsh8'] },
+
+  { id: '6-2', world: 5, name: '大掃除', coins: 420, hp: 1.45, slope: .5, lift: [1.84, 2.18, 1.67, 1.15, 1.49, 1.67, 1.21, 1.32, 1.15, 1.21, 1.21, 1.44, 1.09], unlock: [], hint: '金魅會讓旁邊的妖怪不怕冰，先餵飽她', props: [{ k: 'light', at: [5, 5] }, { k: 'pen', at: [2, 6] }],
+    map: ['.#.hh..T', 'o#oo...h', '.####o..', '.oo.#oo.', '.#######', 'o#oo..o.', '.#.oo..T', '.######.', 'T.o.oo#o', 'hh....#.'],
+    edges: { a: { p: [[1, -1], [1, 2], [4, 2], [4, 4]], next: ['m'] }, b: { p: [[8, 4], [4, 4]], next: ['m'] }, m: { p: [[4, 4], [1, 4], [1, 7], [6, 7], [6, 9]] } }, spawns: ['a', 'b'],
+    waves: ['gho24/.3', 'jin1 &mky14', 'jsh14 &jin1', 'otw10 &ltn8', 'fat8 &jin2', 'hat14 &wug15', 'pky10 &jin1', 'ltn14/.8 &otw10', 'fsh14 &jin2', 'wtr14 &chr2 &lin1', 'otw16/.8 &jin2', 'wug25/.3 &fat8', 'jin3 &jsh16/.6 hat14 &otw10'] },
+
+  { id: '6-3', world: 5, name: '地牛翻身', coins: 450, hp: 1.45, slope: .6, lift: [1.84, 2.18, 2.3, 1.84, 2.53, 1.84, 1.49, 2.53, 1.95, 1.72, 2.42, 1.84, 2.3, 2.07], unlock: [], hint: '地牛翻身會震歪攤位，點一下就扶正', props: [{ k: 'light', at: [7, 4] }, { k: 'chef', at: [4, 9] }],
+    map: ['h#..o..T', '.#o.###.', 'o#oo#o#o', '.#..#.#.', 'o#oo###.', '.#.o#o#o', 'o#..#.#.', '.#oo#o#o', '.####.#.', 'T.o...#.'],
+    edges: { a: { p: [[1, -1], [1, 8], [4, 8], [4, 4]], next: ['s', 'l'] }, s: { p: [[4, 4], [6, 4]], next: ['z'] }, l: { p: [[4, 4], [4, 1], [6, 1], [6, 4]], next: ['z'] }, z: { p: [[6, 4], [6, 9]] } }, spawns: ['a'],
+    waves: ['otw10 &gho16/.4', 'wug20/.3 &jin1', 'ltn12 &jsh12', 'fat10 &chr2', 'tig1 &mky20/.35', 'hat16 &otw10', 'pky12 &jin2', 'nia1 &ppr40/.18', 'fsh14 &ltn12', 'otw18/.8 &lin2', 'snk1 &wug20/.4', 'jsh18/.6 &jin2 fat10', 'ltn18/.7 &hat16', 'niu1 &gho20/.9 otw12/.9 jin2 &fat8'] },
 ];
 
 /* 無盡模式專用地圖 */
-const ENDLESS = { id: 'endless', world: 0, name: '不夜城', coins: 280, hp: 1.2, slope: .4, grow: 1.08, unlock: [], hint: '沒有終點，看你能撐幾波', endless: true,
+const ENDLESS = { id: 'endless', world: 0, name: '不夜城', coins: 280, hp: 1.2, slope: .4, grow: 1.08, unlock: [], hint: '沒有終點，看你能撐幾波', props: [{ k: 'pen', at: [5, 3] }, { k: 'chef', at: [2, 5] }], endless: true,
   map: ['.#..oo.T', 'o######.', '..o.#o#o', '.oo.#.#.', '.######.', 'o#.oo.o.', '.######.', 'o#oo.o#o', '.######.', 'T.o.#o..'],
   edges: { a: { p: [[1, -1], [1, 1], [4, 1]], next: ['s', 'l'] }, s: { p: [[4, 1], [4, 4]], next: ['m'] },
     l: { p: [[4, 1], [6, 1], [6, 4], [4, 4]], next: ['m'] }, m: { p: [[4, 4], [1, 4], [1, 6]], next: ['t', 'g'] },
@@ -359,7 +430,7 @@ const SKINS = {
   gold:    { name: '廟會金紙', desc: '通行證限定。貼滿金箔，財神路過都回頭。', price: -1 },
 };
 
-/* 通行證：餵飽妖怪累積點數；所有獎勵都不影響強度 */
+/* 通行證：餵飽妖怪累積點數，換代幣和花色 */
 const PASS = { per: 60, tiers: [
   { free: 40 }, { free: 40, pro: 80 }, { free: 50 }, { free: 50, pro: 100 }, { free: 80, pro: 'katsi' },
   { free: 50 }, { free: 60, pro: 120 }, { free: 60 }, { free: 60, pro: 120 }, { free: 100, pro: 'floral' },
@@ -369,7 +440,7 @@ const PASS = { per: 60, tiers: [
 /* how 裡的 {slow} 換成數字：hows 是 1、2、3 級各一句，how 就是 1 級的 */
 for (const k in STALLS) { const s = STALLS[k], raw = s.how; s.hows = [0, 1, 2].map(i => raw.replace(/\{(\w+)\}/g, (_, q) => { const v = s[q][i]; return v < 1 ? Math.round(v * 100) : v; })); s.how = s.hows[0]; }
 
-Object.assign(NM, { FLAVORS, REACTIONS, SECRETS, TOOLS, STALLS, STALL_ORDER, FOES, FOE_ORDER, HEROES, HERO_ORDER, CARDS, PERKS, SPICE,
+Object.assign(NM, { FLAVORS, REACTIONS, SECRETS, TOOLS, BAG, ITEMS, ITEM_ORDER, PROPS, STALLS, STALL_ORDER, FOES, FOE_ORDER, HEROES, HERO_ORDER, CARDS, PERKS, SPICE,
   WORLDS, STAGES, ENDLESS, DAILY_MODS, SKINS, PASS, COLS: 8, ROWS: 10 });
 NM.stageById = id => id === 'endless' ? ENDLESS : STAGES.find(s => s.id === id);
 })(typeof window !== 'undefined' ? window : globalThis);

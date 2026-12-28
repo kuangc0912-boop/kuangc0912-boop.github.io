@@ -8,12 +8,13 @@ const NM = root.NM, KEY = 'chibao.save.v1', S = NM.STAGES;
 const fresh = () => ({
   v: 1, stars: {}, hot: {}, tokens: 0, fed: 0, seen: {}, found: {}, perks: {}, skins: ['classic'], skin: 'classic', pro: false, got: { free: 0, pro: 0 },
   best: 0, daily: { date: '', done: false, best: 0 }, loadout: [], hero: 'ama', diff: 1, set: { music: .5, sfx: .8, mute: false, fx: true, auto: false, speed: 1 }, tut: {}, known: {}, run: null, all: false, wins: 0, t: 0, epoch: 0,
+  bag: { ticket: 1, candy: 1, ring: 1, stand: 1, lucky: 1 }, /* 道具：每種先送 1 個 */
 });
 /* 讀回來的資料逐欄補齊，舊存檔或壞檔都不會讓遊戲掛掉 */
 function clean(d) {
   const o = fresh(); if (!d || typeof d !== 'object') return o;
   for (const k in o) { const a = o[k], b = d[k]; if (b === undefined || b === null) continue; if (Array.isArray(a)) { if (Array.isArray(b)) o[k] = b; } else if (a && typeof a === 'object') { if (typeof b === 'object') o[k] = { ...a, ...b }; } else if (a === null || typeof a === typeof b) o[k] = b; }
-  o.skins = o.skins.filter(s => NM.SKINS[s]); if (!o.skins.includes('classic')) o.skins.unshift('classic'); if (!o.skins.includes(o.skin)) o.skin = 'classic'; o.loadout = o.loadout.filter(t => NM.STALLS[t]); if (!NM.HEROES[o.hero]) o.hero = 'ama'; if (![0, 1, 2].includes(o.diff)) o.diff = 1; return o;
+  o.skins = o.skins.filter(s => NM.SKINS[s]); if (!o.skins.includes('classic')) o.skins.unshift('classic'); if (!o.skins.includes(o.skin)) o.skin = 'classic'; o.loadout = o.loadout.filter(t => NM.STALLS[t]); if (!NM.HEROES[o.hero]) o.hero = 'ama'; if (![0, 1, 2].includes(o.diff)) o.diff = 1; for (const k in o.bag) if (NM.ITEMS[k]) o.bag[k] = Math.max(0, Math.min(99, o.bag[k] | 0)); else delete o.bag[k]; return o;
 }
 const Save = {
   d: fresh(), ok: true, doc: null, cloud: false, dirty: false, far: null, onpull: null,
@@ -61,6 +62,8 @@ const Save = {
   stalls() { const u = []; for (let i = 0; i <= this.reach(); i++) u.push(...S[i].unlock); return u; },
   hero(id) { return this.d.all || this.stars() >= NM.HEROES[id].unlock; },
   endless() { return this.d.all || !!this.d.stars['1-3']; },
+  /* 道具：過了 1-2 才教；今日特餐不能用，大家條件一樣 */
+  items(mode) { return mode ? mode.k === 'endless' || mode.k === 'stage' && (mode.i > 1 || !!this.d.stars['1-2']) : this.d.all || !!this.d.stars['1-2']; },
   dailyOpen() { return this.d.all || !!this.d.stars['1-1']; },
   /* 上次的配置 + 自動補滿 6 攤 */
   loadout(pool = this.stalls(), must = []) { const L = [...new Set([...must, ...this.d.loadout.filter(t => pool.includes(t))])].slice(0, 6); for (const t of pool) if (L.length < 6 && !L.includes(t)) L.push(t); return NM.STALL_ORDER.filter(t => L.includes(t)); },
@@ -76,7 +79,7 @@ const Save = {
   /* ── 今日特餐 ── 同一天每個人拿到一樣的關卡和條件 */
   today() { const n = new Date(); return `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}-${String(n.getDate()).padStart(2, '0')}`; },
   dailyPlan(date = this.today()) {
-    const seed = [...date].reduce((a, c) => Math.imul(a, 31) + c.charCodeAt(0) >>> 0, 7), r = new NM.RNG(seed); for (let i = 0; i < 5; i++) r.next(); const stage = S[2 + r.int(S.length - 3)], pool = NM.DAILY_MODS.slice(), a = pool.splice(r.int(pool.length), 1)[0], b = r.pick(pool.filter(m => !(a.id === 'nohero' && m.id === 'fragile')));
+    const seed = [...date].reduce((a, c) => Math.imul(a, 31) + c.charCodeAt(0) >>> 0, 7), r = new NM.RNG(seed); for (let i = 0; i < 5; i++) r.next(); const stage = S[2 + r.int(9)] /* 1-3 到 4-2 */, pool = NM.DAILY_MODS.slice(), a = pool.splice(r.int(pool.length), 1)[0], b = r.pick(pool.filter(m => !(a.id === 'nohero' && m.id === 'fragile')));
     return { date, stage: stage.id, mods: [a, b], seed, reward: 60 + a.bonus + b.bonus };
   },
 };

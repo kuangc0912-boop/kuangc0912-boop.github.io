@@ -106,6 +106,14 @@ class Sound {
       case 'card': N(.12, { f: 2400, to: 900, v: .12 }); T(81, .2, { v: .12, at: .05 }); break;
       case 'clear': [72, 76, 79].forEach((m, i) => T(m, .22, { v: .13, at: i * .08 })); break;
       case 'star': T(84 + a * 4, .3, { v: .18 }); T(91 + a * 4, .4, { v: .12, at: .06 }); break;
+      case 'hic': if (this.ok('hic', .3)) { this.tone(180, .16, { v: .3, type: 'square', lp: 1200, to: 620, slide: .1 }); this.tone(140, .4, { v: .24, type: 'sawtooth', lp: 640, to: 62, at: .16 }); } break;
+      case 'whoosh': N(.45, { f: 500, to: 3600, v: .24, q: 1.4 }); [67, 72, 79, 84].forEach((m, i) => T(m, .12, { v: .12, at: i * .06 })); break;
+      case 'ding': for (let i = 0; i < 4; i++) { T(91, .16, { v: .13, at: i * .2, type: 'sine' }); T(98, .12, { v: .05, at: i * .2, type: 'sine' }); } break;
+      case 'horn': if (this.ok('horn', 1)) { for (const m of [65, 69, 72]) T(m, .5, { v: .1, type: 'square', lp: 1600 }); N(.7, { f: 260, to: 480, v: .26, type: 'lowpass' }); } break;
+      case 'beep': for (let i = 0; i < 3; i++) T(88, .08, { v: .13, at: i * .14, type: 'square', lp: 2600 }); break;
+      case 'dish': N(.4, { f: 5200, to: 2600, v: .14, q: .8 }); [72, 76, 79, 84].forEach((m, i) => T(m, .22, { v: .14, at: i * .05 })); break;
+      case 'poof': N(.22, { f: 1400, to: 400, v: .26 }); break;
+      case 'quake': N(.8, { f: 160, to: 60, v: .5, type: 'lowpass' }); T(36, .7, { v: .34, to: hz(24) }); break;
       case 'win': [67, 72, 76, 79, 76, 79, 84].forEach((m, i) => { T(m, .3, { v: .17, at: i * .11, type: 'square', lp: 3000 }); T(m - 12, .3, { v: .13, at: i * .11 }); }); break;
       case 'lose': [67, 64, 60, 55].forEach((m, i) => T(m, .4, { v: .18, at: i * .2 })); break;
     }
@@ -124,6 +132,8 @@ class Sound {
       case 'fed': this.play('fed', g.combo); if (e.n) this.play('coin'); if (e.boss || e.type === 'fat') this.play('burp'); break; case 'burp': this.play('burp'); break;
       case 'combo': this.play('star', 1); break; case 'dice': this.play(e.m >= 18 ? 'jackpot' : 'dice'); break; case 'wave': this.play(e.boss ? 'boss' : 'wave'); break;
       case 'roar': case 'charge': case 'devour': this.play('roar'); break; case 'leak': this.play('leak'); break; case 'skill': this.play('skill'); break; case 'extra': this.play('extra'); break;
+      case 'hiccup': this.play('hic'); break; case 'stuck': this.play('munch'); break; case 'feast': this.play('dish'); break; case 'board': this.play('horn'); break; case 'steal': this.play('coin'); break; case 'shed': case 'poof': this.play('poof'); break; case 'quake': this.play('quake'); break; case 'fix': this.play('merge'); break;
+      case 'item': this.play({ ticket: 'whoosh', candy: 'splash', ring: 'build', stand: 'build', lucky: 'jackpot' }[e.id]); break; case 'prop': this.play({ chef: 'spec', pen: 'prize', train: 'ding', light: 'beep' }[e.p.k]); break;
       case 'clear': this.play('clear'); break; case 'won': this.play('win'); break; case 'lost': this.play('lose'); break;
     }
   }
