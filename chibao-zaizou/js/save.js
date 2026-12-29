@@ -39,6 +39,14 @@ const Save = {
   soon() { clearTimeout(this._t); this._t = setTimeout(() => this.put(), 400); },
   reset() { const set = this.d.set; this.d = fresh(); this.d.set = set; this.d.epoch = Date.now(); this.far = null; this.put(); this.push(true); },
   replace(d) { Object.assign(this.d, clean(d)); this.write(); }, clean,
+  /* ── 進度碼 ── 把整份進度變成一串字，貼到別的瀏覽器或新手機就能接著玩（瀏覽器的存檔被清掉時用來救回） */
+  code() { const j = JSON.stringify({ ...this.d, run: null }), b = root.btoa(unescape(encodeURIComponent(j))); let h = 0; for (let i = 0; i < b.length; i++) h = (h * 31 + b.charCodeAt(i)) >>> 0; return `CB1.${b}.${h.toString(36)}`; },
+  uncode(s) {
+    const m = String(s || '').replace(/\s+/g, '').match(/^CB1\.([A-Za-z0-9+/=]+)\.([0-9a-z]+)$/); if (!m) return null; let h = 0; for (let i = 0; i < m[1].length; i++) h = (h * 31 + m[1].charCodeAt(i)) >>> 0; if (h.toString(36) !== m[2]) return null;
+    try { const d = JSON.parse(decodeURIComponent(escape(root.atob(m[1])))); return d && typeof d === 'object' && d.stars ? clean(d) : null; } catch (e) { return null; }
+  },
+  /* 貼上進度碼：直接換成那份進度（音量保留這台的），當成最新的一份 */
+  restore(d) { const set = this.d.set; this.d = d; this.d.set = set; this.d.run = null; this.d.epoch = Date.now(); this.far = null; this.put(); this.push(true); },
 
   /* ── 帳號同步 ──
    * 兩份進度比較：先看誰比較晚按過「清空進度」，再看誰餵得多，最後看誰比較新。
