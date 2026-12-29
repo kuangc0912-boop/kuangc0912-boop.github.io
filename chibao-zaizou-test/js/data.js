@@ -69,7 +69,7 @@ const PROPS = {
   fan: { name: '大風扇', tap: '點大風扇', cost: 50, last: 25, cd: 12, ask: '開風扇', how: '把霧吹散 25 秒，攤位的範圍變回原來的大小。頭目噴的熱氣也吹得掉。', use: '妖怪走到攤位旁邊的時候再開。', on: '風扇開著，霧散了。' },
 };
 /* 陣雨：有 rain 的關卡，打波的時候每隔 off 秒下 on 秒大雨。下雨時路很滑，走路的妖怪快 spd；麻辣鍋燒的時間乘 burn */
-const RAIN = { on: 8, off: 14, spd: .25, burn: .5 };
+const RAIN = { on: 8, off: 12, spd: .25, burn: .5 };
 /* 霧：0 沒有霧、1 有霧、2 頭目噴的熱氣。攤位的範圍要乘上這個數字；range 是最小範圍，旁邊的路一定餵得到 */
 const FOG = { mul: [1, .75, .55], range: 1.15, steam: 6 };
 
@@ -448,19 +448,19 @@ const STAGES = [
     map: ['T.o..o#.', '.######.', 'o#oo.o..', '.####o.o', '..oo#.#.', '.####o#o', 'o#oo..#.', '.#o.oo#o', '.######.', 'T.o....T'],
     edges: { a: { p: [[6, -1], [6, 1], [1, 1], [1, 3], [4, 3], [4, 5], [1, 5], [1, 8], [6, 8], [6, 4]] } }, spawns: ['a'],
     waves: ['ons12 &gho16/.4', 'hat14 &wug15', 'ltn12 &jsh12', 'ons14/.8 &chr2', 'tao1 &mky20/.35', 'otw14 &jin1', 'pky12 &fat8', 'nia1 &ppr40/.18', 'fsh16 &ons10', 'wtr16 &lin2 &hat10', 'niu1 &gho20/.5', 'jsh18/.6 &jin2 fat10', 'ons20/.7 &ltn14 &chr2', 'eel1 &ons10/1.2 mky16/.7 otw10/.9 &fat8'] },
-  /* 第 8 站：雨港廟口。陣雨＋水母鬼＋鯊魚巨嘴。數值先照溫泉老街抓，試玩後再調 */
-  { id: '8-1', world: 7, name: '雨港夜市', coins: 520, hp: 1.6, slope: .55, lift: [2, 1.27, 1.8, 2.18, 1.27, 1.63, 1.8, 1.9, 0.99, 1, 1.04, 1.17], unlock: [], hint: '下大雨的時候路很滑，妖怪會走比較快；麻辣鍋燒的時間也會變短', rain: 1, props: [{ k: 'pen', at: [3, 1] }],
+  /* 第 8 站：雨港廟口。陣雨＋水母鬼＋鯊魚巨嘴。12/29 試玩太簡單：食量 1.6 → 1.9，頭目再 ×1.2 */
+  { id: '8-1', world: 7, name: '雨港夜市', coins: 520, hp: 1.9, slope: .55, lift: [2, 1.27, 1.8, 2.18, 1.27, 1.63, 1.8, 1.9, 0.99, 1, 1.04, 1.17], unlock: [], hint: '下大雨的時候路很滑，妖怪會走比較快；麻辣鍋燒的時間也會變短', rain: 1, props: [{ k: 'pen', at: [3, 1] }],
     map: ['W#.oo.hh', 'W#o..o.T', 'W#.oo.o.', 'W######.', 'Wo.oo.#o', 'W.o..o#.', 'Wo#####.', 'W.#oo.o.', 'Wo#..o.T', 'T.#.hh..'],
     edges: { a: { p: [[1, -1], [1, 3], [6, 3], [6, 6], [2, 6], [2, 9]] } }, spawns: ['a'],
     waves: ['gho24/.3', 'jlf6', 'mky18/.33 &ppr20', 'jlf8 &gho12', 'jsh14 &hat8', 'fat8 &jlf6', 'otw12 &wug10', 'jlf12/.9 &mky14', 'pky10 &chr2', 'fsh14 &jlf8', 'wtr14 &lin2 hat12', 'jlf16/.8 &fat8 jsh12'] },
 
-  { id: '8-2', world: 7, name: '兩條巷子', coins: 540, hp: 1.6, slope: .5, lift: [2, 0.95, 2.6, 0.66, 1.06, 1.65, 1.16, 1.35, 1.18, 1.06, 2.23, 1.55, 0.75], unlock: [], hint: '水母鬼愛吃鹹的，用鹹的攤位把牠們引去走遠的那條巷子', rain: 1, props: [{ k: 'light', at: [4, 4] }],
+  { id: '8-2', world: 7, name: '兩條巷子', coins: 540, hp: 1.9, slope: .5, lift: [2, 0.95, 2.6, 0.66, 1.06, 1.65, 1.16, 1.35, 1.18, 1.06, 2.23, 1.55, 0.75], unlock: [], hint: '水母鬼愛吃鹹的，用鹹的攤位把牠們引去走遠的那條巷子', rain: 1, props: [{ k: 'light', at: [4, 4] }],
     map: ['T.o#o.hh', '.o.#.oo.', 'o.o####.', '.oo#oo#o', 'W.o#.o#.', 'Wo.#oo#o', 'W.o####.', 'Wo.#.oo.', 'W###o..T', 'WTo..hhT'],
     edges: { a: { p: [[3, -1], [3, 2]], next: ['s', 'l'] }, s: { p: [[3, 2], [3, 6]], next: ['z'] }, l: { p: [[3, 2], [6, 2], [6, 6], [3, 6]], next: ['z'] },
       z: { p: [[3, 6], [3, 8], [1, 8]] } }, spawns: ['a'],
     waves: ['mky22/.3', 'jlf10', 'ppr40/.16 &hat8', 'ltn10 &jlf8', 'jsh14 &chr2', 'fat10 &wug10', 'jlf14/.8 &jin1', 'pky12 &hat10', 'otw14/.9 &ltn10', 'fsh14 &jlf10', 'wug25/.3 &lin2', 'wtr16 &jin2 fat8', 'jlf18/.7 &hat14 &chr2 fsh10'] },
 
-  { id: '8-3', world: 7, name: '鯊魚上岸', coins: 560, hp: 1.6, slope: .6, lift: [2, 1.97, 0.6, 1.55, 2.6, 1.86, 1.89, 2.6, 1.67, 2.05, 2.6, 2.43, 1.51, 2.6], unlock: [], hint: '鯊魚巨嘴會潛進水裡，帶糖葫蘆或溫泉蛋才餵得到', rain: 1, props: [{ k: 'chef', at: [2, 3] }],
+  { id: '8-3', world: 7, name: '鯊魚上岸', coins: 560, boss: 1.2, hp: 1.9, slope: .6, lift: [2, 1.97, 0.6, 1.55, 2.6, 1.86, 1.89, 2.6, 1.67, 2.05, 2.6, 2.43, 1.51, 2.6], unlock: [], hint: '鯊魚巨嘴會潛進水裡，帶糖葫蘆或溫泉蛋才餵得到', rain: 1, props: [{ k: 'chef', at: [2, 3] }],
     map: ['T.o.oo#W', '.######W', 'o#oo.o.W', '.#.oo.oW', 'o######W', '.o.oo.#W', 'T.oo.o#W', '.######W', 'o#.oo.oW', '.#..hhTW'],
     edges: { a: { p: [[6, -1], [6, 1], [1, 1], [1, 4], [6, 4], [6, 7], [1, 7], [1, 9]] } }, spawns: ['a'],
     waves: ['jlf12 &gho16/.4', 'hat14 &wug15', 'ltn12 &jsh12', 'jlf14/.8 &chr2', 'tao1 &mky20/.35', 'otw14 &jin1', 'pky12 &fat8', 'nia1 &ppr40/.18', 'fsh16 &jlf10', 'wtr16 &lin2 &hat10', 'niu1 &gho20/.5', 'jsh18/.6 &jin2 fat10', 'jlf20/.7 &ltn14 &chr2', 'shk1 &jlf10/1.2 mky16/.7 otw10/.9 &fat8'] },

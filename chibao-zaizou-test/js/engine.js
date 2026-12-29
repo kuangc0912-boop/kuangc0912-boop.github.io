@@ -261,8 +261,9 @@ class Game {
   buildCost(type) { return Math.round(STALLS[type].cost[0] * this.price / 5) * 5; }
   upCost(s) { return s.lv >= 4 ? 0 : s.freeSpec ? 0 : Math.round(s.def.cost[s.lv] * this.price * (1 - Math.min(.4, this.mod.upCost)) / 5) * 5; }
   sellValue(s) { return Math.floor(s.invest * (this.wave === 0 ? 1 : .7)); }
-  clawCost() { return Math.round((70 + (this.mod.clawFlat ? 0 : 8 * this.clawN)) * this.price); }
-  clawOdds() { return [.72, .23, .05]; }
+  /* 夾夾樂：12/29 調貴、調低機率。原本 70 起跳每次 +8、3 級 5%，比自己蓋便宜太多，夥伴靠它就能破關 */
+  clawCost() { return Math.round((95 + (this.mod.clawFlat ? 0 : 15 * this.clawN)) * this.price); }
+  clawOdds() { return [.8, .17, .03]; }
 
   /* ───────── 指令 ───────── */
   newStall(type, plot, lv, invest) {
