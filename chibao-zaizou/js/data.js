@@ -35,6 +35,8 @@ const SECRETS = {
   'sausage+stinky':  { name: '台味雙煞',   desc: '香的跟臭的一起上。' },
   'soda+stinky':     { name: '去味汽水',   desc: '臭完馬上漱口。' },
   'cutlet+hotpot':   { name: '脆皮麻辣',   desc: '雞排丟進麻辣鍋，三秒撈起來。' },
+  'boba+egg':        { name: '早餐店套餐', desc: '奶茶配蛋，阿姨叫你帥哥。' },
+  'egg+hotpot':      { name: '老闆加蛋',   desc: '麻辣鍋不加蛋，等於沒吃。' },
 };
 
 /* 三樣救急工具：按鈕上的字和說明 */
@@ -64,7 +66,10 @@ const PROPS = {
   pen: { name: '愛心筆', tap: '點賣筆的人', cost: 50, n: 8, hold: 4, r: 1.35, last: 25, cd: 30, ask: '請他幫忙', how: '接下來經過的 8 隻妖怪，每隻都被他拉住 4 秒，頭目也會。', use: '妖怪走近他之前再付錢。', on: '正在拉人。' },
   train: { name: '小火車', tap: '點平交道', cost: 90, bell: 1, run: 1.7, cd: 35, ask: '叫火車來', how: '把鐵軌上的妖怪全部載回入口。頭目只載回一半的路。', use: '等妖怪走到鐵軌上再叫。', on: '火車來了！' },
   light: { name: '小綠人', tap: '點紅綠燈', cost: 70, red: 4, cd: 35, ask: '按紅燈', how: '紅燈 4 秒，走路的妖怪全部停下來，頭目也會。', use: '妖怪擠在攤位旁邊的時候按。', on: '紅燈！' },
+  fan: { name: '大風扇', tap: '點大風扇', cost: 50, last: 25, cd: 12, ask: '開風扇', how: '把霧吹散 25 秒，攤位的範圍變回原來的大小。頭目噴的熱氣也吹得掉。', use: '妖怪走到攤位旁邊的時候再開。', on: '風扇開著，霧散了。' },
 };
+/* 霧：0 沒有霧、1 有霧、2 頭目噴的熱氣。攤位的範圍要乘上這個數字；range 是最小範圍，旁邊的路一定餵得到 */
+const FOG = { mul: [1, .75, .55], range: 1.15, steam: 6 };
 
 /* ───────── 攤位 ─────────
  * short 是卡片上的短名；role 兩三個字講效果；how 一句白話講效果，{slow} 這類會換成那一級的數字；use 講什麼時候用；desc 是一句有味道的介紹
@@ -154,6 +159,16 @@ const STALLS = {
       { name: '搖一搖爆噴', desc: '每彈一次都會噴到周圍，有 15% 機率把妖怪凍住。', dmg: 50, rate: 1.05, range: 2.8, bounce: 5 },
     ],
   },
+  egg: {
+    name: '溫泉蛋攤', short: '溫泉蛋', sign: '蛋', fl: 'salty', kind: 'lay', vendor: '領角鴞',
+    cost: [100, 90, 155, 330], dmg: [40, 76, 132], rate: [0.45, 0.48, 0.52], range: [1.9, 2.05, 2.2], eggs: [4, 5, 6], splash: [0.6, 0.65, 0.7],
+    desc: '蛋放在路上慢慢泡，誰踩到誰就吃掉。', role: '先放好',
+    how: '把蛋放在路上，最多 {eggs} 顆。妖怪踩到就會吃掉。', use: '不怕霧，也餵得到隱形的妖怪。會飛的吃不到。',
+    spec: [
+      { name: '黃金溏心蛋', desc: '蛋變超大顆，炸到周圍，還會打暈踩到的妖怪。', dmg: 350, rate: 0.55, range: 2.4, eggs: 6, splash: 1 },
+      { name: '一籃十顆', desc: '放得更快，路上最多放 10 顆。', dmg: 145, rate: 1.25, range: 2.6, eggs: 10, splash: 0.75 },
+    ],
+  },
   hawker: {
     name: '叫賣攤', short: '叫賣', sign: '賣', fl: null, kind: 'support', vendor: '五色鳥',
     cost: [100, 110, 190, 350], dmg: [0, 0, 0], rate: [1, 1, 1], range: [1.6, 1.8, 2.0],
@@ -166,7 +181,7 @@ const STALLS = {
     ],
   },
 };
-const STALL_ORDER = ['boba', 'cutlet', 'ice', 'stinky', 'sausage', 'tanghulu', 'soda', 'hotpot', 'hawker'];
+const STALL_ORDER = ['boba', 'cutlet', 'ice', 'stinky', 'sausage', 'tanghulu', 'soda', 'hotpot', 'egg', 'hawker'];
 
 /* ───────── 妖怪 ─────────
  * hp = 食量；cost = 沒餵飽就走到供桌時會偷走幾份供品；desc 講能力，lore 是故事
@@ -202,6 +217,8 @@ const FOES = {
     desc: '越走越快。被停住一次，就會變回原來的速度。', lore: '走到哪都說：再等我五分鐘。' },
   jin: { name: '金魅', hp: 380, spd: 0.8, coin: 16, cost: 1, gap: 2.4, r: 0.28, love: 'sweet', hate: 'spicy', aura: 'clean',
     desc: '幫旁邊的妖怪擦乾淨，讓牠們不會變慢、也不會被凍住或打暈。要先餵飽她。', lore: '幫人打掃屋子的鬼，一點灰塵都不留。' },
+  ons: { name: '泡湯鬼', hp: 330, spd: 0.85, coin: 15, cost: 1, gap: 1.1, r: 0.28, love: 'icy', hate: 'spicy', soak: 2, hungry: .25,
+    desc: '走到溫泉旁邊，會停下來泡 2 秒。泡完又餓了一些。趁牠泡湯多餵幾口。', lore: '毛巾頂在頭上，水盆拿在手上，走到哪泡到哪。' },
   skn: { name: '蛇皮', hp: 1, spd: 0, coin: 0, cost: 0, gap: 1, r: 0.4, decoy: true, desc: '蛇郎君脫下來的皮。攤位會先餵它。' },
   kng: { name: '大肚鬼王', hp: 4600, spd: 0.5, coin: 90, cost: 5, gap: 1, r: 0.6, love: 'salty', boss: true, split: ['fat', 2],
     title: '廟口的無底洞', desc: '頭目。吃飽後會跑出兩隻大肚鬼。' },
@@ -215,8 +232,10 @@ const FOES = {
     title: '帶著聘禮來的，只是有點餓', desc: '頭目。每隔幾秒脫一層皮，攤位會先餵那層皮。用一次餵一群的攤位，兩個都吃得到。' },
   niu: { name: '地牛', hp: 40000, spd: 0.4, coin: 400, cost: 6, gap: 1, r: 0.76, love: 'icy', hate: 'spicy', boss: true, quake: true,
     title: '睡到一半肚子餓，翻了個身', desc: '頭目。每隔幾秒翻身，震歪 3 台攤位。點一下歪掉的攤位，馬上扶正。' },
+  eel: { name: '鱸鰻精', hp: 46000, spd: 0.46, coin: 450, cost: 6, gap: 1, r: 0.72, love: 'salty', hate: 'sweet', boss: true, steam: true,
+    title: '連木桶一起搬來，泡湯不用排隊', desc: '頭目。每隔幾秒噴熱氣，攤位的範圍會變得很小。開風扇就能吹散。' },
 };
-const FOE_ORDER = ['gho', 'mky', 'ppr', 'fat', 'wtr', 'jsh', 'hat', 'fsh', 'pky', 'chr', 'lin', 'wug', 'ltn', 'otw', 'jin', 'kng', 'tig', 'nia', 'tao', 'snk', 'niu'];
+const FOE_ORDER = ['gho', 'mky', 'ppr', 'fat', 'wtr', 'jsh', 'hat', 'fsh', 'pky', 'chr', 'lin', 'wug', 'ltn', 'otw', 'jin', 'ons', 'kng', 'tig', 'nia', 'tao', 'snk', 'niu', 'eel'];
 
 /* ───────── 英雄 ───────── */
 const HEROES = {
@@ -287,7 +306,7 @@ const SPICE = [
 /* ───────── 地圖 ─────────
  * map 字元：# 路  o 攤位格  T 樹  h 店面  W 水  . 空地（自動擺小物）
  * edges: 每段路的轉折點；next 有兩個以上就是岔路，第一個是沒被香味吸引時走的路
- * props: 地圖機關；track: 鐵軌（= 是鐵軌經過的空地）；day: 今日特餐用的食量和成長（調難之前的數字）
+ * props: 地圖機關；track: 鐵軌（= 是鐵軌經過的空地）；fog: 有霧；pools: 溫泉池在哪一格（空地）；day: 今日特餐用的食量和成長（調難之前的數字）
  */
 const WORLDS = [
   { id: 'temple', name: '廟口夜市' },
@@ -296,6 +315,7 @@ const WORLDS = [
   { id: 'spirit', name: '鬼月普渡' },
   { id: 'rail',   name: '鐵道老街' },
   { id: 'city',   name: '鬧區夜市' },
+  { id: 'onsen',  name: '溫泉老街' },
 ];
 
 const STAGES = [
@@ -400,6 +420,22 @@ const STAGES = [
     map: ['h#..o..T', '.#o.###.', 'o#oo#o#o', '.#..#.#.', 'o#oo###.', '.#.o#o#o', 'o#..#.#.', '.#oo#o#o', '.####.#.', 'T.o...#.'],
     edges: { a: { p: [[1, -1], [1, 8], [4, 8], [4, 4]], next: ['s', 'l'] }, s: { p: [[4, 4], [6, 4]], next: ['z'] }, l: { p: [[4, 4], [4, 1], [6, 1], [6, 4]], next: ['z'] }, z: { p: [[6, 4], [6, 9]] } }, spawns: ['a'],
     waves: ['otw10 &gho16/.4', 'wug20/.3 &jin1', 'ltn12 &jsh12', 'fat10 &chr2', 'tig1 &mky20/.35', 'hat16 &otw10', 'pky12 &jin2', 'nia1 &ppr40/.18', 'fsh14 &ltn12', 'otw18/.8 &lin2', 'snk1 &wug20/.4', 'jsh18/.6 &jin2 fat10', 'ltn18/.7 &hat16', 'niu1 &gho20/.9 otw12/.9 jin2 &fat8'] },
+
+  { id: '7-1', world: 6, name: '白霧茫茫', coins: 460, hp: 1.5, slope: .55, lift: [2, 1.27, 1.8, 2.18, 1.27, 1.63, 1.8, 1.9, 0.99, 1, 1.04, 1.17], unlock: ['egg'], hint: '有霧的時候攤位範圍會變小，付錢開風扇就能吹散', fog: 1, pools: [[4, 2], [3, 6]], props: [{ k: 'fan', at: [2, 3] }],
+    map: ['T.o.o#oT', '.#####oh', 'o#oo....', '.#.oo.o.', 'o######.', '.o..oo#o', 'T.o.oo#.', '..#####.', '.o#oo...', 'T.#..hhT'],
+    edges: { a: { p: [[5, -1], [5, 1], [1, 1], [1, 4], [6, 4], [6, 7], [2, 7], [2, 9]] } }, spawns: ['a'],
+    waves: ['gho24/.3', 'ons6', 'mky18/.33 &ppr20', 'ons8 &gho12', 'jsh14 &hat8', 'fat8 &ons6', 'otw12 &wug10', 'ons12/.9 &mky14', 'pky10 &chr2', 'fsh14 &ons8', 'wtr14 &lin2 hat12', 'ons16/.8 &fat8 jsh12'] },
+
+  { id: '7-2', world: 6, name: '湯屋分流', coins: 480, hp: 1.5, slope: .5, lift: [2, 0.95, 2.6, 0.66, 1.06, 1.65, 1.16, 1.35, 1.18, 1.06, 2.23, 1.55, 0.75], unlock: [], hint: '近路上有溫泉池，把泡湯鬼引去走遠路', fog: 1, pools: [[6, 3], [3, 7]], props: [{ k: 'fan', at: [6, 5] }, { k: 'pen', at: [4, 3] }],
+    map: ['.o..o.oT', '.#######', 'o#.oo#o.', '.#oo.#..', 'o#####o.', '.o.oo#..', 'T.####o.', '.o#.o.oh', '..#####.', 'Th.oo.#.'],
+    edges: { a: { p: [[8, 1], [5, 1]], next: ['s', 'l'] }, s: { p: [[5, 1], [5, 4]], next: ['z'] }, l: { p: [[5, 1], [1, 1], [1, 4], [5, 4]], next: ['z'] },
+      z: { p: [[5, 4], [5, 6], [2, 6], [2, 8], [6, 8], [6, 9]] } }, spawns: ['a'],
+    waves: ['mky22/.3', 'ons10', 'ppr40/.16 &hat8', 'ltn10 &ons8', 'jsh14 &chr2', 'fat10 &wug10', 'ons14/.8 &jin1', 'pky12 &hat10', 'otw14/.9 &ltn10', 'fsh14 &ons10', 'wug25/.3 &lin2', 'wtr16 &jin2 fat8', 'ons18/.7 &hat14 &chr2 fsh10'] },
+
+  { id: '7-3', world: 6, name: '鱸鰻翻湯', coins: 500, hp: 1.5, slope: .6, lift: [2, 1.97, 0.6, 1.55, 2.6, 1.86, 1.89, 2.6, 1.67, 2.05, 2.6, 2.43, 1.51, 2.6], unlock: [], hint: '鱸鰻精一噴熱氣，馬上開風扇吹掉', fog: 1, pools: [[4, 2], [3, 7]], props: [{ k: 'fan', at: [5, 4] }, { k: 'chef', at: [4, 6] }],
+    map: ['T.o..o#.', '.######.', 'o#oo.o..', '.####o.o', '..oo#.#.', '.####o#o', 'o#oo..#.', '.#o.oo#o', '.######.', 'T.o....T'],
+    edges: { a: { p: [[6, -1], [6, 1], [1, 1], [1, 3], [4, 3], [4, 5], [1, 5], [1, 8], [6, 8], [6, 4]] } }, spawns: ['a'],
+    waves: ['ons12 &gho16/.4', 'hat14 &wug15', 'ltn12 &jsh12', 'ons14/.8 &chr2', 'tao1 &mky20/.35', 'otw14 &jin1', 'pky12 &fat8', 'nia1 &ppr40/.18', 'fsh16 &ons10', 'wtr16 &lin2 &hat10', 'niu1 &gho20/.5', 'jsh18/.6 &jin2 fat10', 'ons20/.7 &ltn14 &chr2', 'eel1 &ons10/1.2 mky16/.7 otw10/.9 &fat8'] },
 ];
 
 /* 無盡模式專用地圖 */
@@ -446,7 +482,7 @@ const PATTERN = {
   peach: [['#fff1df', 'M-40,-81H40V-41H-40Z'], ['#4aa25a', 'M-25,-59.9q-6.500,1.500 -8,-3q5,-1.500 8,3q3,-4.500 8,-3q-1.500,4.500 -8,3Z'], ['#ff9ab0', 'M-25,-71.3q6.800,4 6.200,8q-.7,4.300 -6.200,4.300q-5.500,0 -6.200,-4.300q-.6,-4 6.200,-8Z'], ['#e8607f', 'M-25,-70.7q-1.800,4.500 -.3,8', 1.1], ['#4aa25a', 'M-8.7,-61.9q-6.500,1.500 -8,-3q5,-1.500 8,3q3,-4.500 8,-3q-1.500,4.500 -8,3Z'], ['#ff9ab0', 'M-8.7,-73.3q6.800,4 6.200,8q-.7,4.300 -6.200,4.300q-5.500,0 -6.200,-4.300q-.6,-4 6.200,-8Z'], ['#e8607f', 'M-8.7,-72.7q-1.800,4.500 -.3,8', 1.1], ['#4aa25a', 'M8.7,-59.9q-6.500,1.500 -8,-3q5,-1.500 8,3q3,-4.500 8,-3q-1.500,4.500 -8,3Z'], ['#ff9ab0', 'M8.7,-71.3q6.800,4 6.200,8q-.7,4.300 -6.200,4.300q-5.500,0 -6.200,-4.300q-.6,-4 6.200,-8Z'], ['#e8607f', 'M8.7,-70.7q-1.800,4.500 -.3,8', 1.1], ['#4aa25a', 'M25,-61.9q-6.500,1.500 -8,-3q5,-1.500 8,3q3,-4.500 8,-3q-1.500,4.500 -8,3Z'], ['#ff9ab0', 'M25,-73.3q6.800,4 6.200,8q-.7,4.300 -6.200,4.300q-5.500,0 -6.200,-4.300q-.6,-4 6.200,-8Z'], ['#e8607f', 'M25,-72.7q-1.800,4.500 -.3,8', 1.1]],
 };
 
-/* 通行證：餵飽妖怪升級，越後面要餵越多。30 級共要餵 8,760 隻：18 關全部破完大約到 18 級，剩下的靠每天玩 */
+/* 通行證：餵飽妖怪升級，越後面要餵越多。30 級共要餵 8,760 隻：21 關全部破完大約到 21 級，剩下的靠每天玩 */
 const PASS = { need: i => 60 + i * 16, tiers: [
   { free: 40 }, { free: 'candy' }, { free: 40 }, { free: 40, pro: 80 }, { free: 'ring', pro: 'katsi' },
   { free: 40 }, { free: 40, pro: 100 }, { free: 'ticket' }, { free: 40, pro: 100 }, { free: 60, pro: 'floral' },
@@ -460,7 +496,7 @@ PASS.sum = [0]; for (let i = 0; i < PASS.tiers.length; i++) PASS.sum.push(PASS.s
 /* how 裡的 {slow} 換成數字：hows 是 1、2、3 級各一句，how 就是 1 級的 */
 for (const k in STALLS) { const s = STALLS[k], raw = s.how; s.hows = [0, 1, 2].map(i => raw.replace(/\{(\w+)\}/g, (_, q) => { const v = s[q][i]; return v < 1 ? Math.round(v * 100) : v; })); s.how = s.hows[0]; }
 
-Object.assign(NM, { FLAVORS, REACTIONS, SECRETS, TOOLS, BAG, ITEMS, ITEM_ORDER, PROPS, STALLS, STALL_ORDER, FOES, FOE_ORDER, HEROES, HERO_ORDER, CARDS, PERKS, SPICE,
+Object.assign(NM, { FLAVORS, REACTIONS, SECRETS, TOOLS, BAG, ITEMS, ITEM_ORDER, PROPS, FOG, STALLS, STALL_ORDER, FOES, FOE_ORDER, HEROES, HERO_ORDER, CARDS, PERKS, SPICE,
   WORLDS, STAGES, ENDLESS, DAILY_MODS, SKINS, PATTERN, PASS, COLS: 8, ROWS: 10 });
 NM.stageById = id => id === 'endless' ? ENDLESS : STAGES.find(s => s.id === id);
 })(typeof window !== 'undefined' ? window : globalThis);

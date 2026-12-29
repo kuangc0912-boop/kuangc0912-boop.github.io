@@ -5,16 +5,20 @@
 (function (root) {
 'use strict';
 const NM = root.NM, A = NM.Art, D = NM.PIC, F = D.frames, IM = {};
+/* 過年封面：除夕前一週到元宵節。網址加 ?cny=1 可以先看，?cny=0 看平常的 */
+const CNY = ['2027-02-06', '2028-01-26', '2029-02-13', '2030-02-03'];
+NM.isCNY = (now = new Date(), q = root.location ? root.location.search : '') => { const m = /[?&]cny=([01])/.exec(q); if (m) return m[1] === '1'; const t = new Date(now.getFullYear(), now.getMonth(), now.getDate()); return CNY.some(s => { const [y, a, b] = s.split('-'), d = Math.round((t - new Date(y, a - 1, b)) / 864e5); return d >= -7 && d <= 14; }); };
+const NY = NM.isCNY() && D.cover['v-ny'] ? '-ny' : '';
 const load = (src, again = 1) => new Promise((ok, no) => {
   const i = new Image(); i.decoding = 'async'; i.onload = () => { const y = () => ok(i); i.decode ? i.decode().then(y, y) : y(); };
   i.onerror = () => again ? setTimeout(() => load(src, 0).then(ok, no), 1200) : no(new Error('圖載不到：' + src)); i.src = src;
 });
 const P = NM.Pics = {
-  on: false, off: false, done: 0, all: 4, hook: null, covers: {}, maps: new Map(), busy: {},
+  ny: !!NY, on: false, off: false, done: 0, all: 4, hook: null, covers: {}, maps: new Map(), busy: {},
   tell(what) { if (P.hook) P.hook(what); },
   /* 角色、攤位、圖示：三張都到了才一起換，畫面不會新舊混在一起 */
   start() { if (P.job || P.off) return P.job; return P.job = Promise.all(Object.keys(D.sheets).map(k => load(D.sheets[k]).then(i => { IM[k] = i; P.done++; }))).then(() => { P.on = true; P.tell('art'); }).catch(() => {}); },
-  cover(k) { if (P.off) return null; if (P.covers[k]) return P.covers[k]; if (!P.busy[k]) P.busy[k] = load(D.cover[k]).then(i => { P.covers[k] = i; P.done++; P.tell('cover'); }).catch(() => {}); return null; },
+  cover(k) { if (P.off) return null; if (P.covers[k]) return P.covers[k]; if (!P.busy[k]) P.busy[k] = load(D.cover[k + NY]).then(i => { P.covers[k] = i; P.done++; P.tell('cover'); }).catch(() => {}); return null; },
   /* 每一關的地面。圖的邊緣做成漸層，和外面用程式畫的地面接在一起 */
   map(id) {
     const m = D.maps[id]; if (!m || P.off) return null; const got = P.maps.get(id); if (got) return got;

@@ -5,7 +5,7 @@
 (function (root) {
 'use strict';
 const NM = root.NM;
-const { STALLS, FOES, HEROES, CARDS, PERKS, SPICE, SECRETS } = NM;
+const { STALLS, FOES, HEROES, CARDS, PERKS, SPICE, SECRETS, FOG } = NM;
 const STEP = 0.05;            // 路徑取樣間距（格）
 const COVER = 1.65;           // 攤位離路多近才算「擺在這條街上」
 /* 頭目的打嗝條：變慢、暈倒、凍住、口味組合都會讓它增加，滿了就停住 hold 秒，下一次要多 grow 倍。數字是每秒（slow）或每次（rx）加多少 */
@@ -78,7 +78,7 @@ NM.parseWave = parseWave;
 /* 無盡模式：依預算組波 */
 function genWave(n, rng) {
   if (n % 10 === 0) {
-    const b = ['kng', 'tig', 'nia', 'tao', 'snk', 'niu'][(n / 10 - 1) % 6], esc = n < 25 ? ['gho', 'mky', 'jsh'] : ['jsh', 'hat', 'fsh', 'pky'];
+    const b = ['kng', 'tig', 'nia', 'tao', 'snk', 'niu', 'eel'][(n / 10 - 1) % 7], esc = n < 25 ? ['gho', 'mky', 'jsh'] : ['jsh', 'hat', 'fsh', 'pky'];
     return `${b}1 &${rng.pick(esc)}${8 + (n / 5 | 0)}/.7`;
   }
   const pool = [['gho', 30, 1], ['mky', 30, 1], ['ppr', 12, 2], ['fat', 185, 3], ['wtr', 90, 4], ['jsh', 110, 5], ['hat', 85, 7], ['fsh', 130, 9], ['pky', 170, 11], ['chr', 150, 13], ['lin', 200, 15], ['wug', 75, 17], ['otw', 135, 19], ['jin', 190, 21], ['ltn', 120, 22]].filter(p => p[2] <= n);
@@ -116,6 +116,8 @@ class Game {
     this.goal = this.findGoal();
     this.forks = Object.values(this.edges).filter(e => e.next.length > 1);
     this.rings = []; this.airs = {}; this.used = { n: 0 }; this.red = 0;
+    this.blow = false; this.steam = 0; this.fogged = this.stage.fog ? 1 : 0; /* 風扇開著、頭目的熱氣還有幾秒、現在霧多濃 */
+    this.pools = (this.stage.pools || []).map(([c, r]) => ({ c, r, x: c + .5, y: r + .5 }));
     this.props = (this.stage.props || []).map(p => ({ k: p.k, def: NM.PROPS[p.k], c: p.at[0], r: p.at[1], x: p.at[0] + .5, y: p.at[1] + .5, on: false, cd: 0, left: 0, t: 0, hit: null, times: 0 }));
     this.plots = []; this.plotAt = {}; this.extraPlots = [];
     this.stage.map.forEach((row, r) => { for (let c = 0; c < row.length; c++) if (row[c] === 'o') { const p = { c, r, x: c + .5, y: r + .5, stall: null }; this.plots.push(p); this.plotAt[c + ',' + r] = p; } });
@@ -190,7 +192,7 @@ class Game {
       love: def.love || null, hate: def.hate || null, crave: null, craveT: 0, x: 0, y: 0, face: 1, age: 0, wave,
       slow: 0, slowT: 0, stun: 0, frz: 0, cc: 0, burn: 0, burnT: 0, vuln: 0, vulnT: 0, gush: 0, guard: def.guard || 0, shield: 0, hid: false, hideT: this.rng.range(.8, 2), seen: 0,
       mark: null, rx: 0, tipd: false, biteT: 9, abT: boss ? 6 : this.rng.range(1.5, 3), leap: 0, dash: 0, wind: 0, held: 0, sat: false, haste: 0, wob: this.rng.range(0, 6), src: null,
-      way: opt.way ? opt.way.slice() : [edge], ring: null, ra: 0, clean: 0, loot: 0, lap: 0, burp: 0, hic: 0, hicMax: HIC.base, life: opt.life || 0 };
+      way: opt.way ? opt.way.slice() : [edge], ring: null, ra: 0, clean: 0, loot: 0, lap: 0, burp: 0, hic: 0, hicMax: HIC.base, life: opt.life || 0, soak: 0, pool: null, bathed: null };
     if (def.picky) { f.crave = this.rng.pick(['sweet', 'salty', 'spicy', 'icy']); f.craveT = 3.6; }
     if (this.mod.sample) f.hp *= 1 - this.mod.sample * (boss ? .45 : 1);
     const p = edgeAt(edge, d, {}); f.x = p.x + p.nx * f.off; f.y = p.y + p.ny * f.off;
@@ -297,7 +299,7 @@ class Game {
   }
   /* 打算擺在某一格時給玩家看的評估：餵得到幾格路、跟誰配得成反應、旁邊有沒有叫賣攤。只讀不改。 */
   scout(type, plot, o = {}) {
-    const d = STALLS[type], sp = o.spec >= 0 ? d.spec[o.spec] : null, R = (sp ? sp.range : d.range[Math.min(o.lv || 1, 3) - 1]) * (1 + this.mod.range), me = o.self || null, sup = d.kind === 'support';
+    const d = STALLS[type], sp = o.spec >= 0 ? d.spec[o.spec] : null, R = this.reach(d, sp ? sp.range : d.range[Math.min(o.lv || 1, 3) - 1]), me = o.self || null, sup = d.kind === 'support';
     /* 有岔路的地圖：只算接下來幾波真的有人走的路，而且要算進這一攤引來的妖怪 */
     const soon = this.forks.length ? this.crowd(this.due, Math.min(this.total, this.due + 3)) : null, now = soon && this.ways(soon).lit, then = soon && this.ways(soon, this.trial(type, plot, o)).lit;
     const pts = []; for (const id in this.edges) { const e = this.edges[id]; for (let i = 0; i < e.n; i += 3) if (e.xs[i] > 0 && e.xs[i] < 8 && e.ys[i] > 0 && e.ys[i] < 10) pts.push([e.xs[i], e.ys[i], id]); }
@@ -317,8 +319,9 @@ class Game {
   move(s, c, r) {
     const k = this.dropKind(s, c, r); if (!k) return null;
     const p = this.plotAt[c + ',' + r], from = s.plot, o = p.stall, t = this.clear || this.mod.wheel ? 0 : 2.2;
-    if (k === 'merge') { from.stall = null; this.stalls.splice(this.stalls.indexOf(s), 1); this.levelMerge(o, s.invest); o.fed += s.fed; o.dealt += s.dealt; return k; }
+    if (k === 'merge') { for (const z of this.zones) if (z.k === 'egg' && z.s === s) z.s = o; from.stall = null; this.stalls.splice(this.stalls.indexOf(s), 1); this.levelMerge(o, s.invest); o.fed += s.fed; o.dealt += s.dealt; return k; }
     from.stall = o || null; if (o) { o.plot = from; o.x = from.x; o.y = from.y; o.mv = t; this.coverOf(o); if (this.mod.wheel) o.wheelT = 5; }
+    this.zones = this.zones.filter(z => z.k !== 'egg' || z.s !== s && z.s !== o); /* 搬走的時候，路上的蛋也收走 */
     p.stall = s; s.plot = p; s.x = p.x; s.y = p.y; s.mv = t; this.coverOf(s); if (this.mod.wheel) s.wheelT = 5;
     this.recalc(); this.emit('move', { s, o }); return k;
   }
@@ -364,12 +367,16 @@ class Game {
   }
 
   /* ───────── 數值計算 ───────── */
+  /* 現在的霧有多濃 */
+  get mist() { return this.blow ? 0 : this.steam > 0 ? 2 : this.stage.fog ? 1 : 0; }
+  /* 攤位實際的範圍：加成以後，再扣掉霧的影響。叫賣和溫泉蛋不怕霧 */
+  reach(d, r) { r *= 1 + this.mod.range; return !this.fogged || d.kind === 'support' || d.kind === 'lay' ? r : Math.min(r, Math.max(FOG.range, r * FOG.mul[this.fogged])); }
   recalc() {
     const M = this.mod, kinds = new Set(this.stalls.map(s => s.type)).size;
     for (const s of this.stalls) {
       const d = s.def, sp = s.spec >= 0 ? d.spec[s.spec] : null, i = Math.min(s.lv, 3) - 1;
       const g = k => sp && sp[k] !== undefined ? sp[k] : Array.isArray(d[k]) ? d[k][i] : d[k];
-      const st = s.st = { kind: g('kind'), rate: g('rate') * (1 + M.rate), range: g('range') * (1 + M.range), splash: g('splash') || 0, slow: g('slow') || 0, slowDur: (d.slowDur || 1.6) * (1 + M.slowDur),
+      const st = s.st = { kind: g('kind'), rate: g('rate') * (1 + M.rate), range: this.reach(d, g('range')), eggs: g('eggs') || 0, splash: g('splash') || 0, slow: g('slow') || 0, slowDur: (d.slowDur || 1.6) * (1 + M.slowDur),
         pierce: (g('pierce') || 0) + M.pierce, bounce: (g('bounce') || 0) + M.bounce, vuln: g('vuln') || 0, burn: g('burn') || 0, burnDur: (d.burnDur || 3) * (1 + M.burnDur),
         haste: 0, tip: 0, twin: 0, boost: 0, lure: g('lure') || 0, giveHaste: d.kind === 'support' ? g('haste') : 0, giveTip: d.kind === 'support' ? g('tip') : 0 };
       if (st.slow) st.slow = Math.min(.75, st.slow + M.slowPow);
@@ -387,7 +394,7 @@ class Game {
   }
   powerOf(s) {
     const t = s.st; let p = t.dmg * t.rate;
-    if (s.type === 'sausage') p *= s.spec === 0 ? 2.3 : 1.42; if (s.type === 'cutlet') p *= s.spec === 1 ? 2.4 : 1.4; if (s.type === 'hotpot') p = p * (s.spec === 1 ? 2.4 : 1.2) + t.burn; if (s.type === 'soda') p *= 1.5; if (s.type === 'boba' && s.spec === 0) p *= 1.7;
+    if (s.type === 'sausage') p *= s.spec === 0 ? 2.3 : 1.42; if (s.type === 'cutlet') p *= s.spec === 1 ? 2.4 : 1.4; if (s.type === 'hotpot') p = p * (s.spec === 1 ? 2.4 : 1.2) + t.burn; if (s.type === 'soda') p *= 1.5; if (s.type === 'egg') p *= 1.3; if (s.type === 'boba' && s.spec === 0) p *= 1.7;
     return p * (1 + t.haste);
   }
   speedMul(s) {
@@ -457,7 +464,7 @@ class Game {
   /* 沿原路退回去：k = 1 退到入口，.5 退走過的一半 */
   back(f, k = 1) {
     const L = f.way, all = L.slice(0, -1).reduce((a, e) => a + e.len, 0) + f.d; let d = all * (1 - k), i = 0; while (i < L.length - 1 && d > L[i].len) d -= L[i++].len;
-    f.way = L.slice(0, i + 1); f.edge = L[i]; f.d = Math.max(0, Math.min(d, f.edge.len - .01)); f.ring = null; f.leap = f.dash = f.wind = 0; const p = edgeAt(f.edge, f.d, {}); f.x = p.x + p.nx * f.off; f.y = p.y + p.ny * f.off;
+    f.way = L.slice(0, i + 1); f.edge = L[i]; f.d = Math.max(0, Math.min(d, f.edge.len - .01)); f.ring = null; f.leap = f.dash = f.wind = f.soak = 0; const p = edgeAt(f.edge, f.d, {}); f.x = p.x + p.nx * f.off; f.y = p.y + p.ny * f.off;
     for (const h of this.shots) if (h.f === f) h.f = null;
   }
   /* 一群一起送回去；頭目只退一半 */
@@ -504,11 +511,21 @@ class Game {
     const t = s.st, k = t.kind; if (k === 'support') return;
     s.cd -= dt * this.speedMul(s); if (s.cd > 0) return;
     if (k === 'aura') { this.auraTick(s); return; }
+    if (k === 'lay') { const p = this.eggsOf(s) < t.eggs && this.layAt(s); if (!p) { s.cd = .1; return; } s.cd = Math.max(0, s.cd + 1 / t.rate); this.lay(s, p); if (t.twin && this.eggsOf(s) < t.eggs && this.rng.chance(t.twin)) { this.lay(s, this.layAt(s)); this.emit('twin', { s }); } return; }
     const f = this.target(s.x, s.y, t.range, s.mode, s.def.fl, s.type === 'tanghulu');
     if (!f) { s.cd = .05; return; }
     s.cd += 1 / t.rate; if (s.cd < 0) s.cd = 0;
     this.fire(s, f, 0); if (t.twin && this.rng.chance(t.twin)) { this.fire(s, f, 1); this.emit('twin', { s }); }
   }
+  /* ───────── 溫泉蛋：先放在路上，妖怪踩到就吃掉 ───────── */
+  eggsOf(s) { let n = 0; for (const z of this.zones) if (z.k === 'egg' && z.s === s) n++; for (const h of this.shots) if (h.lay && h.s === s) n++; return n; }
+  /* 範圍內離其他蛋最遠的路面；有岔路的時候，只放在妖怪會走的那條 */
+  layAt(s) {
+    const lit = this.forks.length ? this.ways().lit : null, E = []; for (const z of this.zones) if (z.k === 'egg') E.push(z.x, z.y); for (const h of this.shots) if (h.lay) E.push(h.x1, h.y1);
+    const find = all => { let b = null, bv = -1; for (const id in this.edges) { if (!all && !(lit[id] > 0)) continue; const e = this.edges[id]; for (let i = 0; i < e.n; i += 4) { const x = e.xs[i], y = e.ys[i]; if (x < .2 || x > NM.COLS - .2 || y < .2 || y > NM.ROWS - .2 || hyp(x - s.x, y - s.y) > s.st.range) continue; let v = .9; for (let k = 0; k < E.length; k += 2) v = Math.min(v, hyp(x - E[k], y - E[k + 1])); v += this.rng.next() * .12; if (v > bv) { bv = v; b = { x, y }; } } } return b; };
+    return lit && find(false) || find(true);
+  }
+  lay(s, p) { s.atk = 0; s.aim = p.x < s.x ? -1 : 1; s.shotN++; this.emit('fire', { s }); this.shots.push({ type: 'egg', spec: s.spec, s, fl: s.def.fl, t: 0, k: 'lob', lay: true, x: s.x, y: s.y - .35, x0: s.x, y0: s.y - .35, x1: p.x, y1: p.y, T: .42, h: .8 }); }
   auraTick(s) {
     const t = s.st, step = .25; s.cd += step; let any = false;
     const n = t.dmg * step * this.dmgMul();
@@ -563,7 +580,7 @@ class Game {
     }
   }
   ahead(f, T) {
-    let v = f.stun > 0 || f.frz > 0 || f.held > 0 || f.burp > 0 ? 0 : f.spd * (1 - (f.slowT > 0 ? f.slow : 0)) * (1 + f.haste); if (f.ring || f.def.decoy) return { x: f.x, y: f.y };
+    let v = f.stun > 0 || f.frz > 0 || f.held > 0 || f.burp > 0 || f.soak > 0 ? 0 : f.spd * (1 - (f.slowT > 0 ? f.slow : 0)) * (1 + f.haste); if (f.ring || f.def.decoy) return { x: f.x, y: f.y };
     const p = edgeAt(f.edge, Math.min(f.edge.len, f.d + v * T), {}); return { x: p.x + p.nx * f.off, y: p.y + p.ny * f.off };
   }
   splashAt(x, y, R, sh, fn) {
@@ -605,6 +622,7 @@ class Game {
       case 'lob': {
         const u = Math.min(1, h.t / h.T); h.x = h.x0 + (h.x1 - h.x0) * u; h.y = h.y0 + (h.y1 - h.y0) * u; h.z = Math.sin(u * Math.PI) * h.h;
         if (u < 1) return true;
+        if (h.lay) { if (!h.s.sold) this.zones.push({ k: 'egg', x: h.x1, y: h.y1, r: .3, t: 1e9, tick: 0, s: h.s, at: this.time }); return false; }
         this.emit('splash', { x: h.x1, y: h.y1, R: h.splash, type: h.type, big: h.big });
         this.splashAt(h.x1, h.y1, h.splash, h, f => { if (h.slow) this.slowFoe(f, h.slow, h.slowDur); if (h.frz) this.freeze(f, h.frz); if (h.burn) { this.burnFoe(f, h.burn, h.burnDur); f.burnS = h.s; } });
         if (h.pool) this.zones.push({ k: 'pool', x: h.x1, y: h.y1, r: h.splash * .9, dps: h.burn * .9, t: 4, s: h.s, tick: 0 });
@@ -670,6 +688,11 @@ class Game {
     else this.shots.push({ k: 'homing', type: h.id, hero: true, x: h.x, y: h.y - .4, f, tx: f.x, ty: f.y, sp: 8, dmg: n, fl: null, t: 0, s: null });
   }
   updateZone(z, dt) {
+    if (z.k === 'egg') {
+      if (z.s.sold) return false; if ((z.tick -= dt) > 0) return true; z.tick = .05; const s = z.s, t = s.st, big = s.spec === 0;
+      if (!this.foes.some(f => !f.gone && !f.def.fly && !f.def.decoy && f.age > .15 && hyp(f.x - z.x, f.y - z.y) <= z.r + f.r * .4)) return true;
+      this.emit('splash', { x: z.x, y: z.y, R: t.splash, type: 'egg', big }); this.splashAt(z.x, z.y, t.splash, { dmg: t.dmg * this.dmgMul(), fl: s.def.fl, s, big }, big ? f => this.stunFoe(f, .8) : null); return false;
+    }
     z.t -= dt; z.tick -= dt; if (z.tick > 0) return z.t > 0;
     if (z.k === 'crack') {
       if (z.n-- <= 0) return z.t > 0; z.tick = .16; const px = z.x + this.rng.range(-.5, .5), py = z.y + this.rng.range(-.4, .4); this.emit('bang', { x: px, y: py });
@@ -695,6 +718,9 @@ class Game {
     if (D.regen && f.biteT > 2 && f.hp < f.max) f.hp = Math.min(f.max, f.hp + f.max * D.regen * dt);
     if (D.picky && (f.craveT -= dt) <= 0) { f.craveT = 3.6; let n; do n = this.rng.pick(['sweet', 'salty', 'spicy', 'icy']); while (n === f.crave); f.crave = n; this.emit('crave', { f }); }
     if (D.hide && (f.hideT -= dt) <= 0) { f.hid = !f.hid; f.hideT = f.hid ? 2.6 : 2.2; this.emit('hide', { f, on: f.hid }); }
+    /* 泡湯鬼：走到溫泉旁邊就跳進去泡，泡完變餓。每一池只泡一次 */
+    if (D.soak && f.soak <= 0 && f.age > .5 && !f.ring) for (const P of this.pools) if (hyp(P.x - f.x, P.y - f.y) <= 1.15 && !(f.bathed && f.bathed.includes(P))) { (f.bathed || (f.bathed = [])).push(P); f.pool = P; f.soak = D.soak; this.emit('soak', { f }); break; }
+    if (f.soak > 0) { if (f.stun > 0) f.stun -= dt; if (f.frz > 0) f.frz -= dt; if (f.held > 0) f.held -= dt; const k = 1 - Math.exp(-9 * dt); f.x += (f.pool.x + f.off * .5 - f.x) * k; f.y += (f.pool.y - f.y) * k; f.v = 0; if ((f.soak -= dt) <= 0) { f.hp = Math.min(f.max, f.hp + f.max * D.hungry); this.emit('soaked', { f }); } return; }
     const stop = f.stun > 0 || f.frz > 0 || f.held > 0 || f.burp > 0 || this.red > 0 && !D.fly;
     if (f.stun > 0) f.stun -= dt; if (f.frz > 0) f.frz -= dt; if (f.held > 0) f.held -= dt;
     if (!stop) this.ability(f, dt);
@@ -741,6 +767,7 @@ class Game {
         for (const g of c) { g.gone = true; g.eaten = true; } if (c.length) { f.hp = Math.min(f.max, f.hp + f.max * .035 * c.length); } this.emit('devour', { f, list: c });
       }
       if (D.shed) { const g = this.spawn('skn', f.edge, f.d, f.wave, { way: f.way, life: 7 }); g.hp = g.max = f.max * .035; g.off = f.off; g.x = f.x; g.y = f.y; g.age = 1; this.emit('shed', { f, g }); }
+      if (D.steam) { if (!this.blow) this.steam = FOG.steam; this.emit('steam', { f, blown: this.blow }); }
       if (D.quake) { const L = this.stalls.filter(s => s.mv <= 0 && !(s.tilt > 0) && s.def.kind !== 'support'), hit = []; while (hit.length < 3 && L.length) hit.push(L.splice(this.rng.int(L.length), 1)[0]); for (const s of hit) s.tilt = 6; this.emit('quake', { f, list: hit }); }
       return;
     }
@@ -776,7 +803,7 @@ class Game {
   }
   /* 可以加開攤位的空地：沒有路、沒有攤位格、沒有機關，而且旁邊就有路 */
   freeTile(c, r) {
-    const row = this.stage.map[r], ch = row && row[c]; if (!ch || ch === '#' || ch === 'o' || ch === '=' || this.plotAt[c + ',' + r] || this.props.some(p => p.c === c && p.r === r)) return false;
+    const row = this.stage.map[r], ch = row && row[c]; if (!ch || ch === '#' || ch === 'o' || ch === '=' || this.plotAt[c + ',' + r] || this.props.some(p => p.c === c && p.r === r) || this.pools.some(p => p.c === c && p.r === r)) return false;
     for (const [x, y] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) if ((this.stage.map[r + y] || '')[c + x] === '#') return true; return false;
   }
   addPlot(c, r) { const p = { c, r, x: c + .5, y: r + .5, stall: null, extra: true }; this.plots.push(p); this.plotAt[c + ',' + r] = p; this.extraPlots.push([c, r]); return p; }
@@ -802,7 +829,7 @@ class Game {
   propReady(p) { return !p.on && p.cd <= 0 && (this.phase === 'wave' || this.phase === 'build' && (p.k === 'chef' || p.k === 'pen')); }
   useProp(p) {
     const c = this.propCost(p), D = p.def; if (!this.propReady(p) || this.coins < c) return false;
-    this.coins -= c; p.times++; p.on = true; p.hit = new Set(); p.left = D.n || 0; p.t = p.k === 'chef' ? 1.5 : p.k === 'train' ? -D.bell : p.k === 'light' ? D.red : D.last; if (p.k === 'light') this.red = D.red;
+    this.coins -= c; p.times++; p.on = true; p.hit = new Set(); p.left = D.n || 0; p.t = p.k === 'chef' ? 1.5 : p.k === 'train' ? -D.bell : p.k === 'light' ? D.red : D.last; if (p.k === 'light') this.red = D.red; if (p.k === 'fan') this.blow = true;
     this.emit('prop', { p }); return true;
   }
   /* 火車頭在鐵軌上的位置（0 = 起點，1 = 終點） */
@@ -822,8 +849,9 @@ class Game {
         p.t += dt; if (p.t < 0) continue; const [[ax, ay], [bx, by]] = this.stage.track, L = hyp(bx - ax, by - ay), ux = (bx - ax) / L, uy = (by - ay) / L, h = L * p.t / D.run, got = [];
         for (const f of this.foes) { if (f.gone || f.def.fly || f.def.decoy || p.hit.has(f.id)) continue; const px = f.x - ax - .5, py = f.y - ay - .5, a = px * ux + py * uy; if (Math.abs(px * uy - py * ux) <= .62 && a <= h + .2 && a >= h - 2.6) { p.hit.add(f.id); got.push(f); } }
         if (got.length) { this.emit('board', { list: got.map(f => ({ x: f.x, y: f.y, type: f.type })), p }); this.backAll(got); } if (p.t >= D.run) { p.on = false; p.cd = D.cd; }
-      } else if ((p.t -= dt) <= 0) { p.on = false; p.cd = D.cd; }
+      } else if ((p.t -= dt) <= 0) { p.on = false; p.cd = D.cd; if (p.k === 'fan') this.blow = false; }
     }
+    if (this.steam > 0) this.steam -= dt; const m = this.mist; if (m !== this.fogged) { this.fogged = m; this.recalc(); this.emit('fog', { n: m }); }
   }
 
   /* ───────── 主迴圈 ───────── */
@@ -845,7 +873,7 @@ class Game {
   waveDone() {
     let c = 0; while (this.paid < this.wave) { this.paid++; c += 14 + 3 * Math.min(this.paid, 20); if (!this.stage.nocards && this.paid % 3 === 2 && this.paid < this.total) this.cardDue++; }
     this.gain(c); let i = 0; if (this.mod.interest) { i = Math.min(70, Math.floor(this.coins * this.mod.interest)); this.gain(i); }
-    this.phase = 'build'; this.idle = 0; this.emit('clear', { n: this.wave, coin: c, interest: i });
+    this.steam = 0; this.phase = 'build'; this.idle = 0; this.emit('clear', { n: this.wave, coin: c, interest: i });
     if (this.wave >= this.total) { this.phase = 'won'; this.emit('won', { stars: this.stars() }); return; }
     if (this.cardDue > 0) { this.offer = this.drawCards(); this.emit('offer', {}); }
   }
@@ -859,7 +887,7 @@ class Game {
     return { v: 1, o: { stage: this.stage.id, diff: this.diff.id, loadout: this.loadout, hero: this.opts.hero, perks: this.opts.perks, seed: this.opts.seed, daily: this.daily.map(d => d.id) },
       rs: this.rng.s, coins: this.coins, lives: this.lives, maxLives: this.maxLives, wave: this.wave, paid: this.paid, cards: this.cards, cardDue: this.cardDue, offer: this.offer, rerolls: this.rerolls, clawN: this.clawN, hand: this.hand, stampN: this.stampN, stats: this.stats, time: this.time, mod: this.mod,
       used: this.used, ring: this.rings.map(r => [r.id, r.i]), plus: this.extraPlots, props: this.props.map(p => [p.k === 'chef' && p.on ? 1 : 0, Math.round(p.cd), p.times]),
-      cd: [this.spell.crack.cd, this.spell.extra.cd], stalls: this.stalls.map(s => ({ t: s.type, lv: s.lv, sp: s.spec, c: s.plot.c, r: s.plot.r, i: s.invest, m: s.mode, f: s.fed, d: Math.round(s.dealt), fs: s.freeSpec })), h: h && { x: h.x, y: h.y, lv: h.lv, xp: h.xp, sk: h.skill, d: h.dealt } };
+      cd: [this.spell.crack.cd, this.spell.extra.cd], stalls: this.stalls.map(s => ({ t: s.type, lv: s.lv, sp: s.spec, c: s.plot.c, r: s.plot.r, i: s.invest, m: s.mode, f: s.fed, d: Math.round(s.dealt), fs: s.freeSpec, ...(s.type === 'egg' ? { e: this.eggsOf(s) } : {}) })), h: h && { x: h.x, y: h.y, lv: h.lv, xp: h.xp, sk: h.skill, d: h.dealt } };
   }
   static load(d) {
     const g = new Game({ ...d.o, daily: (d.o.daily || []).map(id => NM.DAILY_MODS.find(m => m.id === id)).filter(Boolean) });
@@ -867,9 +895,10 @@ class Game {
     g.rng.s = d.rs; g.spell.crack.cd = d.cd[0]; g.spell.extra.cd = d.cd[1]; g.idle = 99;
     if (d.used) g.used = d.used; for (const [id, i] of d.ring || []) g.putRing(id, i); for (const [c, r] of d.plus || []) if (!g.plotAt[c + ',' + r]) g.addPlot(c, r);
     (d.props || []).forEach(([on, cd, n], i) => { const p = g.props[i]; if (p) { p.on = !!on; p.cd = cd; p.times = n; p.t = 1.5; } });
-    for (const s of d.stalls) { const p = g.plotAt[s.c + ',' + s.r]; if (!p || !STALLS[s.t]) continue; const n = g.newStall(s.t, p, s.lv, s.i); n.spec = s.sp; n.mode = s.m; n.fed = s.f; n.dealt = s.d; n.freeSpec = !!s.fs; }
+    for (const s of d.stalls) { const p = g.plotAt[s.c + ',' + s.r]; if (!p || !STALLS[s.t]) continue; const n = g.newStall(s.t, p, s.lv, s.i); n.spec = s.sp; n.mode = s.m; n.fed = s.f; n.dealt = s.d; n.freeSpec = !!s.fs; n.keep = s.e | 0; }
     if (g.hero && d.h) Object.assign(g.hero, { x: d.h.x, y: d.h.y, tx: d.h.x, ty: d.h.y, lv: d.h.lv, xp: d.h.xp, skill: d.h.sk, dealt: d.h.d });
-    g.recalc(); g.ev.length = 0; return g;
+    g.recalc(); for (const s of g.stalls) for (let i = 0; i < s.keep; i++) { const p = g.layAt(s); if (p) g.zones.push({ k: 'egg', x: p.x, y: p.y, r: .3, t: 1e9, tick: 0, s, at: -9 }); }
+    g.ev.length = 0; return g;
   }
 }
 NM.Game = Game; NM.MODES = MODES; NM.RING = RING; NM.HIC = HIC;

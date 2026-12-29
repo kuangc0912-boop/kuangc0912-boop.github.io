@@ -21,6 +21,7 @@ const ACT = {
   tanghulu: { road: 'turn', at: [6, 4], x0: .6, foes: ['gho'], n: 3, in: .5, gap: 4.2, hp: .72 },
   hotpot: { at: [5, 3], x0: .6, foes: ['ppr'], n: 7, in: .2, gap: 4.4, hp: 1.9 },
   soda: { at: [3, 3], x0: .6, foes: ['gho'], n: 5, in: .38, gap: 5, hp: .5 },
+  egg: { at: [3, 3], x0: .6, foes: ['gho'], n: 3, in: 1.1, gap: 13, hp: .42, warm: 775 },
   hawker: { at: [3, 3], x0: .3, mate: [['boba', 2, 3], ['boba', 4, 3]], foes: ['gho'], n: 1, gap: 1.2, hp: 1.15,
     tick(d, dt) { if ((d.shout = (d.shout || .6) - dt) > 0) return; d.shout = 1.7; const v = d.view, h = d.ui.sel; v.ring(h.x, h.y, h.st.range, '#d8c1ff', { life: .8, w: .08 }); for (const s of d.game.stalls) if (s !== h) v.text('變快！', s.x, s.y - 1.05, { size: .28, c: '#fff', line: '#5a3f94', life: 1, pop: 1 }); } },
 };
@@ -99,6 +100,7 @@ const SCENE = {
   chef: prop('chef', 1.1, [3, 3], { loop: 5.4, foes: [0, .4, .8, 1.2, 1.6], hp: 1, start: .9 }),
   train: prop('train', 1.6, [1, 3], { loop: 7, foes: [0, .4, .8, 1.2, 1.6], hp: 40, ground: { track: [[-1, 4], [8, 4]] } }),
   light: prop('light', 2.1, [1, 3], { loop: 8, stall: ['cutlet', 4, 3], foes: [0, .5, 1, 1.5, 2], hp: 1.2, pins: d => [['全部停住 4 秒', 2.6, 2.9, d.game.red > 0 && d.t > 3.5 ? 1 : 0]] }),
+  fan: prop('fan', 2.6, [1, 3], { loop: 9, stall: ['boba', 4, 3], ground: { fog: 1 }, foes: [0, .8, 1.6, 2.4, 3.2, 4, 4.8, 5.6], hp: .9, more: [[0, d => { d.ui.sel = d.game.stalls[0]; }]], pins: d => [['範圍變小', 4.5, 2.5, d.t < 2.4 ? 1 : 0], ['範圍恢復', 4.5, 2.5, d.t > 3 && d.t < 5.4 ? 1 : 0]] }),
   /* 賺了錢就升級 */
   grow: { x0: .3, warm: 0, loop: 9.2,
     init(d) {

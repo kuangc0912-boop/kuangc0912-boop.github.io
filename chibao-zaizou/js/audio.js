@@ -133,7 +133,7 @@ class Sound {
       case 'combo': this.play('star', 1); break; case 'dice': this.play(e.m >= 18 ? 'jackpot' : 'dice'); break; case 'wave': this.play(e.boss ? 'boss' : 'wave'); break;
       case 'roar': case 'charge': case 'devour': this.play('roar'); break; case 'leak': this.play('leak'); break; case 'skill': this.play('skill'); break; case 'extra': this.play('extra'); break;
       case 'hiccup': this.play('hic'); break; case 'stuck': this.play('munch'); break; case 'feast': this.play('dish'); break; case 'board': this.play('horn'); break; case 'steal': this.play('coin'); break; case 'shed': case 'poof': this.play('poof'); break; case 'quake': this.play('quake'); break; case 'fix': this.play('merge'); break;
-      case 'item': this.play({ ticket: 'whoosh', candy: 'splash', ring: 'build', stand: 'build', lucky: 'jackpot' }[e.id]); break; case 'prop': this.play({ chef: 'spec', pen: 'prize', train: 'ding', light: 'beep' }[e.p.k]); break;
+      case 'item': this.play({ ticket: 'whoosh', candy: 'splash', ring: 'build', stand: 'build', lucky: 'jackpot' }[e.id]); break; case 'prop': this.play({ chef: 'spec', pen: 'prize', train: 'ding', light: 'beep', fan: 'whoosh' }[e.p.k]); break; case 'steam': this.play('whoosh'); break; case 'soak': this.play('splash'); break;
       case 'clear': this.play('clear'); break; case 'won': this.play('win'); break; case 'lost': this.play('lose'); break;
     }
   }
