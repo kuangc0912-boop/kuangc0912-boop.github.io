@@ -107,7 +107,7 @@ class View {
         else if (c === '.' && r.chance(.62)) { const b = r.pick(w.bits); add(b, x + .5 + r.range(-.1, .1), y + (/lamp/.test(b) ? .84 : .74), /lamp/.test(b) ? .96 : .82, 0); }
       }
     });
-    this.decor = out.sort((a, b) => a.y - b.y); for (const [c, q] of this.game.extraPlots) this.clearTile(c, q);
+    this.decor = out.sort((a, b) => a.y - b.y); for (const [c, q] of this.game.extraPlots) this.clearTile(c, q); for (const P of this.game.pools) this.clearTile(P.c, P.r);
   }
   clearTile(c, r) { this.decor = this.decor.filter(d => !(d.at[2] === r && c >= d.at[0] && c <= d.at[1])); this.lightKey = ''; }
   roadPath(extend = 0) {
