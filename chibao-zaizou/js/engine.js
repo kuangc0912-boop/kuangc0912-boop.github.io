@@ -10,6 +10,7 @@ const STEP = 0.05;            // 路徑取樣間距（格）
 const COVER = 1.65;           // 攤位離路多近才算「擺在這條街上」
 /* 頭目的打嗝條：變慢、暈倒、凍住、口味組合都會讓它增加，滿了就停住 hold 秒，下一次要多 grow 倍。數字是每秒（slow）或每次（rx）加多少 */
 const HIC = { base: 30, grow: 1.3, hold: 3.5, slow: 5, stop: 7, push: 8, rx: 3 };
+const PUSH = { cap: 1.2, back: .25 }; // 推回去的上限：短時間最多推 1.2 格，每秒恢復 0.25 格
 const RING = { R: .46, laps: 2 }; // 圓環：半徑（格）、多繞幾圈
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const hyp = Math.hypot;
@@ -101,6 +102,7 @@ const MODES = ['first', 'love', 'strong', 'near'];
 const pairKey = (a, b) => a < b ? a + '+' + b : b + '+' + a;
 
 let UID = 1;
+const strHash = t => { let h = 2166136261; for (let i = 0; i < t.length; i++) h = Math.imul(h ^ t.charCodeAt(i), 16777619); return h >>> 0; };
 
 class Game {
   constructor(o) {
@@ -280,8 +282,9 @@ class Game {
   claw() {
     const cost = this.clawCost(); if (this.hand || this.coins < cost) return null;
     this.coins -= cost; this.clawN++;
-    const x = this.rng.next(), o = this.clawOdds(), lv = x < o[2] ? 3 : x < o[2] + o[1] ? 2 : 1;
-    this.hand = { type: this.rng.pick(this.loadout), lv, invest: cost };
+    /* 同一關、同一天的第 n 次夾，結果都一樣：重開這一局重夾不會換到別的 */
+    const r = new RNG(strHash(`${this.stage.id}|${this.opts.clawDay || ''}|${this.clawN}`)), x = r.next(), o = this.clawOdds(), lv = x < o[2] ? 3 : x < o[2] + o[1] ? 2 : 1;
+    this.hand = { type: r.pick(this.loadout), lv, invest: cost };
     this.emit('claw', { type: this.hand.type, lv }); return this.hand;
   }
   placeHand(c, r) {
@@ -458,7 +461,8 @@ class Game {
   stunFoe(f, t) { if (f.clean > 0) return; this.hic(f, t * HIC.stop); if (f.dash > 0 || f.burp > 0) return; t *= (f.boss ? .3 : 1) * (1 - f.cc); if (t < .05) return; f.stun = Math.max(f.stun, t); f.cc = Math.min(.8, f.cc + .3); }
   freeze(f, t) { if (f.clean > 0) return; this.hic(f, t * HIC.stop); if (f.dash > 0 || f.burp > 0) return; t *= (f.boss ? .3 : 1) * (1 - f.cc) * (f.def.noSlow ? .5 : 1); if (t < .05) return; f.frz = Math.max(f.frz, t); f.cc = Math.min(.8, f.cc + .3); this.emit('freeze', { f }); }
   burnFoe(f, dps, t) { if (dps >= f.burn || f.burnT <= 0) f.burn = dps; f.burnT = Math.max(f.burnT, t); }
-  push(f, d) { this.hic(f, d * HIC.push); if (f.ring) return; if (f.boss || f.dash > 0) d *= .15; f.d = Math.max(0, f.d - d); }
+  /* 推回去：同一隻短時間內被推越多，推得越少（PUSH.cap 格推滿，每秒恢復 PUSH.back 格），免得一排頂級雞排把妖怪永遠擋在原地 */
+  push(f, d) { this.hic(f, d * HIC.push); if (f.ring) return; if (f.boss || f.dash > 0) d *= .15; d *= Math.max(0, 1 - (f.pk || 0) / PUSH.cap); f.pk = (f.pk || 0) + d; f.d = Math.max(0, f.d - d); }
   /* 道具和機關：玩家花錢買的，頭目和金魅旁邊的都一樣停得住。會飛的不走路，所以攔不到 */
   hold(f, t) { if (f.gone || f.def.fly || f.def.decoy) return false; f.held = Math.max(f.held, t); f.dash = f.wind = 0; return true; }
   /* 沿原路退回去：k = 1 退到入口，.5 退走過的一半 */
@@ -709,7 +713,7 @@ class Game {
   }
 
   /* ───────── 妖怪 ───────── */
-  updateFoe(f, dt) {
+  updateFoe(f, dt) { if (f.pk) f.pk = Math.max(0, f.pk - PUSH.back * dt);
     f.age += dt; f.biteT += dt; const D = f.def;
     if (f.slowT > 0 && (f.slowT -= dt) <= 0) f.slow = 0; if (f.vulnT > 0) f.vulnT -= dt; if (f.gush > 0) f.gush -= dt; if (f.rx > 0) f.rx -= dt; if (f.seen > 0) f.seen -= dt; if (f.stinkT > 0 && (f.stinkT -= dt) <= 0) f.stink = null;
     if (f.cc > 0) f.cc = Math.max(0, f.cc - .11 * dt); if (f.clean > 0) f.clean -= dt; if (f.life > 0 && (f.life -= dt) <= 0) { f.gone = true; this.emit('poof', { f }); return; }

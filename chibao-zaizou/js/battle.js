@@ -34,7 +34,7 @@ class Battle {
   /* ───────── 開場 ───────── */
   begin(mode, opts, saved) {
     this.mode = mode; const g = this.game = saved ? NM.Game.load(saved) : new NM.Game(opts); this.ui = {}; this.acc = 0; this.paused = false; this.over = false; this.hv = {}; this.slotKind = null; this.leaks = {}; this.revived = !!mode.revived; this.adRoll = false; this.banked = mode.banked | 0; this.foeQ = []; this.used = {}; this.boss = null; this.tut = null; this.newT = 0; this.cg = 0; this.clawWait = false; this.claw = null; this.look = this.peekKey = this.over1 = null; this.low = false; this.went = null; this.wayDirty = true; this.leadK = ''; this.pick = null; this.el.bag.hidden = !this.bagOn(); this.root.classList.toggle('hasbag', this.bagOn()); this.root.classList.toggle('hasboss', g.endless || g.stage.waves.some(w => NM.parseWave(w, g.stage.spawns).some(u => FOES[u.type].boss)));
-    this.speed = this.save.set.speed || 1; this.view.fx = this.app.fx(); this.view.skin = this.save.skin; this.view.labels.clear(); this.layout(); this.view.setGame(g); this.shelf(); this.slot(null); this.heroBtn(); NM.paintArt(this.root);
+    this.speed = Math.min(this.save.set.speed || 1, this.maxSpeed()); this.view.fx = this.app.fx(); this.view.skin = this.save.skin; this.view.labels.clear(); this.layout(); this.view.setGame(g); this.shelf(); this.slot(null); this.heroBtn(); NM.paintArt(this.root);
     this.el.boss.hidden = this.el.newfoe.hidden = this.el.tip.hidden = true; this.finger(false); this.el.banner.innerHTML = ''; this.el.speed.textContent = this.speed + '×'; this.scene(); this.tutBegin(); if (g.offer) this.cards(); else if (g.forks.length && !this.save.tut.fork) this.app.forkInfo(this.forkN()); if (!saved) this.keep();
   }
   end() { this.bank(); this.game = null; this.snd.scene('menu', 0); }
@@ -63,7 +63,7 @@ class Battle {
     const g = this.game, d = this.save; this.view.on(e); this.snd.on(e, g); if (REWAY[e.t]) this.wayDirty = true;
     switch (e.t) {
       case 'spawn': if (e.boss) { this.boss = e.f; this.bossUp(e.f); this.scene(); } if (!d.known[e.f.type]) { d.known[e.f.type] = 1; NM.Save.soon(); if (!e.boss) { this.foeQ.push(e.f.type); } } break;
-      case 'wave': this.banner(e.boss ? '頭目來了！' : g.wave === g.total ? '最後一波' : `第 ${e.n} 波`, e.boss ? this.bossLine(e.n) : '', e.boss); this.scene(); if (this.slotKind === 'claw') this.slot(null); break;
+      case 'wave': if (e.boss && this.speed > 1) { this.speed = 1; this.el.speed.textContent = '1×'; } this.banner(e.boss ? '頭目來了！' : g.wave === g.total ? '最後一波' : `第 ${e.n} 波`, e.boss ? this.bossLine(e.n) : '', e.boss); this.scene(); if (this.slotKind === 'claw') this.slot(null); break;
       case 'fed': if (e.boss && this.boss === e.f) { this.boss = g.foes.find(f => f.boss && !f.gone) || null; if (!this.boss) this.el.boss.hidden = true; else this.bossUp(this.boss); this.scene(); } if (g.combo && this.ui.sel) this.slotDirty = true; break;
       case 'clear': this.view.text(`這波過關！+${e.coin + e.interest} 元`, 4, 4.6, { size: .42, c: NM.Art.SUN, life: 1.5, pop: 1 }); this.scene(); this.bank(); if (g.phase !== 'won') this.keep(); break;
       case 'react': { const id = e.sk || e.key; for (const k of [e.key, e.sk]) if (k && !d.found[k]) { d.found[k] = 1; NM.Save.soon(); if (k === id) this.app.toast(e.sk ? `隱藏菜單「${NM.SECRETS[e.sk].name}」：效果 1.7 倍！` : `${NM.REACTIONS[e.key].name}：${NM.REACTIONS[e.key].fx}！`, 1); } this.used.react = 1; break; }
@@ -227,7 +227,9 @@ class Battle {
     d.bag[id]--; const r = d.run && d.run.g, now = r && g.save(true); if (now) for (const k of ['used', 'ring', 'plus']) r[k] = now[k]; /* 打到一半關掉，蓋好的圓環和格子也還在 */ if (r && id === 'lucky' && g.phase === 'wave') r.coins += ITEMS.lucky.coins; NM.Save.put(); this.slot(null); return true;
   }
   skill() { const g = this.game; if (!g.hero) return; if (!g.heroSkill()) { this.app.toast(`${g.hero.def.skill}：再等 ${Math.ceil(g.hero.skill)} 秒`); this.poor(0, this.el.hero); } }
-  setSpeed() { this.speed = this.speed % 3 + 1; this.save.set.speed = this.speed; NM.Save.soon(); this.el.speed.textContent = this.speed + '×'; this.snd.play('tap'); }
+  /* 三倍速要先過過這一關才開；無盡模式一直有 */
+  maxSpeed() { const g = this.game, d = this.save; return !g || g.endless || d.all || d.stars[g.stage.id] ? 3 : 2; }
+  setSpeed() { const m = this.maxSpeed(); if (this.speed >= m && m < 3) this.app.toast('過了這一關，就能開 3 倍速'); this.speed = this.speed % m + 1; this.save.set.speed = this.speed; NM.Save.soon(); this.el.speed.textContent = this.speed + '×'; this.snd.play('tap'); }
 
   /* ───────── 點擊與拖曳 ───────── */
   pt(e) { const r = this.app.root.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
