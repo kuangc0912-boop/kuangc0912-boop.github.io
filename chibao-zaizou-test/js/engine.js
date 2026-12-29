@@ -866,7 +866,8 @@ class Game {
   step(dt) {
     if (this.phase === 'won' || this.phase === 'lost' || this.offer) return;
     this.time += dt; if (this.phase === 'wave') this.waveT += dt;
-    if (this.stage.rain && this.phase === 'wave' && (this.rainT -= dt) <= 0) { this.pour = !this.pour; this.rainT = this.pour ? RAIN.on : RAIN.off; this.emit('rain', { on: this.pour }); }
+    if (this.stage.storm) { if (this.phase === 'wave' && !this.pour) { this.pour = true; this.emit('rain', { on: true }); } }
+    else if (this.stage.rain && this.phase === 'wave' && (this.rainT -= dt) <= 0) { this.pour = !this.pour; this.rainT = this.pour ? RAIN.on : RAIN.off; this.emit('rain', { on: this.pour }); }
     for (const k in this.spell) if (this.spell[k].cd > 0) this.spell[k].cd -= dt;
     if (this.comboT > 0 && (this.comboT -= dt) <= 0) this.combo = 0;
     while (this.queue.length && this.queue[0].t <= this.time) { const q = this.queue.shift(); this.spawn(q.type, this.spawns[q.lane % this.spawns.length], 0, q.wave); }

@@ -464,6 +464,23 @@ const STAGES = [
     map: ['T.o.oo#W', '.######W', 'o#oo.o.W', '.#.oo.oW', 'o######W', '.o.oo.#W', 'T.oo.o#W', '.######W', 'o#.oo.oW', '.#..hhTW'],
     edges: { a: { p: [[6, -1], [6, 1], [1, 1], [1, 4], [6, 4], [6, 7], [1, 7], [1, 9]] } }, spawns: ['a'],
     waves: ['jlf12 &gho16/.4', 'hat14 &wug15', 'ltn12 &jsh12', 'jlf14/.8 &chr2', 'tao1 &mky20/.35', 'otw14 &jin1', 'pky12 &fat8', 'nia1 &ppr40/.18', 'fsh16 &jlf10', 'wtr16 &lin2 &hat10', 'niu1 &gho20/.5', 'jsh18/.6 &jin2 fat10', 'jlf20/.7 &ltn14 &chr2', 'shk1 &jlf10/1.2 mky16/.7 otw10/.9 &fat8'] },
+
+  /* 8-4～8-6：沿用 8-1～8-3 的地圖，換走法和玩法 */
+  { id: '8-4', world: 7, name: '逆風回港', coins: 540, hp: 1.9, slope: .55, lift: [2, 1.27, 1.8, 2.18, 1.27, 1.63, 1.8, 1.9, 0.99, 1, 1.04, 1.17], unlock: [], hint: '妖怪這次從港邊往回走，攤位要整個重新排', rain: 1, props: [{ k: 'pen', at: [3, 1] }],
+    map: ['W#.oo.hh', 'W#o..o.T', 'W#.oo.o.', 'W######.', 'Wo.oo.#o', 'W.o..o#.', 'Wo#####.', 'W.#oo.o.', 'Wo#..o.T', 'T.#.hh..'],
+    edges: { a: { p: [[2, 10], [2, 6], [6, 6], [6, 3], [1, 3], [1, 0]] } }, spawns: ['a'],
+    waves: ['mky22/.3', 'jlf10', 'ltn12 &gho12', 'jlf12/.9 &ppr30/.2', 'hat14 &jsh10', 'fat10 &jlf8', 'wug20/.3 &otw10', 'jlf14/.8 &ltn10', 'pky12 &chr2', 'fsh14 &jlf12', 'wtr16 &lin2 &jin1', 'jlf18/.7 &fat10 &ltn12'] },
+
+  { id: '8-5', world: 7, name: '整夜大雨', coins: 560, hp: 1.8, slope: .5, lift: [2, 0.95, 2.6, 0.66, 1.06, 1.65, 1.16, 1.35, 1.18, 1.06, 2.23, 1.55, 0.75], unlock: [], hint: '整關都在下大雨：妖怪一直走比較快，麻辣鍋燒不久，多帶剉冰和汽水', rain: 1, storm: 1, props: [{ k: 'light', at: [4, 4] }],
+    map: ['T.o#o.hh', '.o.#.oo.', 'o.o####.', '.oo#oo#o', 'W.o#.o#.', 'Wo.#oo#o', 'W.o####.', 'Wo.#.oo.', 'W###o..T', 'WTo..hhT'],
+    edges: { a: { p: [[3, -1], [3, 2]], next: ['s', 'l'] }, s: { p: [[3, 2], [3, 6]], next: ['z'] }, l: { p: [[3, 2], [6, 2], [6, 6], [3, 6]], next: ['z'] },
+      z: { p: [[3, 6], [3, 8], [1, 8]] } }, spawns: ['a'],
+    waves: ['gho24/.3', 'jlf10 &mky12', 'ppr40/.16 &hat8', 'jlf12 &otw10', 'jsh14 &chr2', 'fat10 &wug12', 'jlf16/.8 &jin1', 'pky12 &hat12', 'otw14/.9 &ltn12', 'fsh14 &jlf12', 'wug25/.3 &lin2', 'wtr16 &jin2 fat8', 'jlf20/.7 &hat14 &chr2 fsh10'] },
+
+  { id: '8-6', world: 7, name: '頭目大遊行', coins: 600, boss: 1.15, hp: 1.9, slope: .6, lift: [2, 1.6, 1.8, 1.4, 1.9, 1.4, 2, 1.4, 2.2, 1.4, 1.6, 1.8], unlock: [], hint: '一關裡來好幾個頭目，最後兩隻鯊魚巨嘴一起上岸', rain: 1, props: [{ k: 'chef', at: [2, 3] }],
+    map: ['T.o.oo#W', '.######W', 'o#oo.o.W', '.#.oo.oW', 'o######W', '.o.oo.#W', 'T.oo.o#W', '.######W', 'o#.oo.oW', '.#..hhTW'],
+    edges: { a: { p: [[6, -1], [6, 1], [1, 1], [1, 4], [6, 4], [6, 7], [1, 7], [1, 9]] } }, spawns: ['a'],
+    waves: ['jlf14 &gho16/.4', 'tig1 &mky16/.35', 'jlf16/.8 &hat12', 'nia1 &ppr40/.18', 'fsh16 &jlf12', 'snk1 &wug20/.4', 'otw16/.8 &jin2', 'niu1 &gho20/.5', 'jlf20/.7 &ltn14 &chr2', 'eel1 &jlf12/1.2 fat8', 'jsh18/.6 &hat14 &jlf12', 'shk2/9 &jlf14/1 mky18/.6 otw10/.9'] },
 ];
 
 /* 無盡模式專用地圖 */
