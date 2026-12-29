@@ -10,6 +10,7 @@ const STEP = 0.05;            // 路徑取樣間距（格）
 const COVER = 1.65;           // 攤位離路多近才算「擺在這條街上」
 /* 頭目的打嗝條：變慢、暈倒、凍住、口味組合都會讓它增加，滿了就停住 hold 秒，下一次要多 grow 倍。數字是每秒（slow）或每次（rx）加多少 */
 const HIC = { base: 30, grow: 1.3, hold: 3.5, slow: 5, stop: 7, push: 8, rx: 3 };
+const RAIN = NM.RAIN;
 const PUSH = { cap: 1.2, back: .25 }; // 推回去的上限：短時間最多推 1.2 格，每秒恢復 0.25 格
 const RING = { R: .46, laps: 2 }; // 圓環：半徑（格）、多繞幾圈
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
@@ -79,7 +80,7 @@ NM.parseWave = parseWave;
 /* 無盡模式：依預算組波 */
 function genWave(n, rng) {
   if (n % 10 === 0) {
-    const b = ['kng', 'tig', 'nia', 'tao', 'snk', 'niu', 'eel'][(n / 10 - 1) % 7], esc = n < 25 ? ['gho', 'mky', 'jsh'] : ['jsh', 'hat', 'fsh', 'pky'];
+    const b = ['kng', 'tig', 'nia', 'tao', 'snk', 'niu', 'eel', 'shk'][(n / 10 - 1) % 8], esc = n < 25 ? ['gho', 'mky', 'jsh'] : ['jsh', 'hat', 'fsh', 'pky'];
     return `${b}1 &${rng.pick(esc)}${8 + (n / 5 | 0)}/.7`;
   }
   const pool = [['gho', 30, 1], ['mky', 30, 1], ['ppr', 12, 2], ['fat', 185, 3], ['wtr', 90, 4], ['jsh', 110, 5], ['hat', 85, 7], ['fsh', 130, 9], ['pky', 170, 11], ['chr', 150, 13], ['lin', 200, 15], ['wug', 75, 17], ['otw', 135, 19], ['jin', 190, 21], ['ltn', 120, 22]].filter(p => p[2] <= n);
@@ -118,7 +119,7 @@ class Game {
     this.goal = this.findGoal();
     this.forks = Object.values(this.edges).filter(e => e.next.length > 1);
     this.rings = []; this.airs = {}; this.used = { n: 0 }; this.red = 0;
-    this.blow = false; this.steam = 0; this.fogged = this.stage.fog ? 1 : 0; /* 風扇開著、頭目的熱氣還有幾秒、現在霧多濃 */
+    this.pour = false; this.rainT = 6; /* 陣雨：現在有沒有在下、還有幾秒換 */ this.blow = false; this.steam = 0; this.fogged = this.stage.fog ? 1 : 0; /* 風扇開著、頭目的熱氣還有幾秒、現在霧多濃 */
     this.pools = (this.stage.pools || []).map(([c, r]) => ({ c, r, x: c + .5, y: r + .5 }));
     this.props = (this.stage.props || []).map(p => ({ k: p.k, def: NM.PROPS[p.k], c: p.at[0], r: p.at[1], x: p.at[0] + .5, y: p.at[1] + .5, on: false, cd: 0, left: 0, t: 0, hit: null, times: 0 }));
     this.plots = []; this.plotAt = {}; this.extraPlots = [];
@@ -460,7 +461,7 @@ class Game {
   slowFoe(f, p, t) { if (f.def.noSlow || f.clean > 0 || f.dash > 0 && !f.boss) return; if (f.boss) p *= .5; if (p >= f.slow || f.slowT <= 0) { f.slow = p; } f.slowT = Math.max(f.slowT, t); }
   stunFoe(f, t) { if (f.clean > 0) return; this.hic(f, t * HIC.stop); if (f.dash > 0 || f.burp > 0) return; t *= (f.boss ? .3 : 1) * (1 - f.cc); if (t < .05) return; f.stun = Math.max(f.stun, t); f.cc = Math.min(.8, f.cc + .3); }
   freeze(f, t) { if (f.clean > 0) return; this.hic(f, t * HIC.stop); if (f.dash > 0 || f.burp > 0) return; t *= (f.boss ? .3 : 1) * (1 - f.cc) * (f.def.noSlow ? .5 : 1); if (t < .05) return; f.frz = Math.max(f.frz, t); f.cc = Math.min(.8, f.cc + .3); this.emit('freeze', { f }); }
-  burnFoe(f, dps, t) { if (dps >= f.burn || f.burnT <= 0) f.burn = dps; f.burnT = Math.max(f.burnT, t); }
+  burnFoe(f, dps, t) { if (this.pour) t *= RAIN.burn; if (dps >= f.burn || f.burnT <= 0) f.burn = dps; f.burnT = Math.max(f.burnT, t); }
   /* 推回去：同一隻短時間內被推越多，推得越少（PUSH.cap 格推滿，每秒恢復 PUSH.back 格），免得一排頂級雞排把妖怪永遠擋在原地 */
   push(f, d) { this.hic(f, d * HIC.push); if (f.ring) return; if (f.boss || f.dash > 0) d *= .15; d *= Math.max(0, 1 - (f.pk || 0) / PUSH.cap); f.pk = (f.pk || 0) + d; f.d = Math.max(0, f.d - d); }
   /* 道具和機關：玩家花錢買的，頭目和金魅旁邊的都一樣停得住。會飛的不走路，所以攔不到 */
@@ -721,6 +722,7 @@ class Game {
     if (f.burnT > 0) { f.burnT -= dt; f.burnTick = (f.burnTick || 0) - dt; if (f.burnTick <= 0) { f.burnTick = .5; this.bite(f, f.burn * .5 * (D.flammable ? 2 : 1), { fl: 'spicy', s: f.burnS && !f.burnS.sold ? f.burnS : null, quiet: true }); if (f.gone) return; } }
     if (D.regen && f.biteT > 2 && f.hp < f.max) f.hp = Math.min(f.max, f.hp + f.max * D.regen * dt);
     if (D.picky && (f.craveT -= dt) <= 0) { f.craveT = 3.6; let n; do n = this.rng.pick(['sweet', 'salty', 'spicy', 'icy']); while (n === f.crave); f.crave = n; this.emit('crave', { f }); }
+    if (D.dive && f.hid && (f.hideT -= dt) <= 0) { f.hid = false; this.emit('hide', { f, on: false }); }
     if (D.hide && (f.hideT -= dt) <= 0) { f.hid = !f.hid; f.hideT = f.hid ? 2.6 : 2.2; this.emit('hide', { f, on: f.hid }); }
     /* 泡湯鬼：走到溫泉旁邊就跳進去泡，泡完變餓。每一池只泡一次 */
     if (D.soak && f.soak <= 0 && f.age > .5 && !f.ring) for (const P of this.pools) if (hyp(P.x - f.x, P.y - f.y) <= 1.15 && !(f.bathed && f.bathed.includes(P))) { (f.bathed || (f.bathed = [])).push(P); f.pool = P; f.soak = D.soak; this.emit('soak', { f }); break; }
@@ -730,7 +732,7 @@ class Game {
     if (!stop) this.ability(f, dt);
     let v = 0;
     if (!stop && f.wind <= 0) {
-      v = f.spd * (1 - (f.slowT > 0 ? f.slow : 0)) * (1 + f.haste);
+      v = f.spd * (1 - (f.slowT > 0 ? f.slow : 0)) * (1 + f.haste) * (this.pour && !D.fly ? 1 + RAIN.spd : 1);
       if (D.hop) { const p = (f.age * 1.5 + f.wob) % 1; f.hopP = p; v *= p < .55 ? 1.72 : .12; }
       if (D.hurry) { f.hot = Math.min(1.2, (f.hot || 0) + .045 * dt); v *= 1 + f.hot; }
       if (f.leap > 0) { f.leap -= dt; v = 2.9; } if (f.dash > 0) { f.dash -= dt; v = f.spd * 3; }
@@ -771,6 +773,7 @@ class Game {
         for (const g of c) { g.gone = true; g.eaten = true; } if (c.length) { f.hp = Math.min(f.max, f.hp + f.max * .035 * c.length); } this.emit('devour', { f, list: c });
       }
       if (D.shed) { const g = this.spawn('skn', f.edge, f.d, f.wave, { way: f.way, life: 7 }); g.hp = g.max = f.max * .035; g.off = f.off; g.x = f.x; g.y = f.y; g.age = 1; this.emit('shed', { f, g }); }
+      if (D.dive) { f.hid = true; f.hideT = 2.5; this.emit('hide', { f, on: true }); }
       if (D.steam) { if (!this.blow) this.steam = FOG.steam; this.emit('steam', { f, blown: this.blow }); }
       if (D.quake) { const L = this.stalls.filter(s => s.mv <= 0 && !(s.tilt > 0) && s.def.kind !== 'support'), hit = []; while (hit.length < 3 && L.length) hit.push(L.splice(this.rng.int(L.length), 1)[0]); for (const s of hit) s.tilt = 6; this.emit('quake', { f, list: hit }); }
       return;
@@ -862,6 +865,7 @@ class Game {
   step(dt) {
     if (this.phase === 'won' || this.phase === 'lost' || this.offer) return;
     this.time += dt; if (this.phase === 'wave') this.waveT += dt;
+    if (this.stage.rain && this.phase === 'wave' && (this.rainT -= dt) <= 0) { this.pour = !this.pour; this.rainT = this.pour ? RAIN.on : RAIN.off; this.emit('rain', { on: this.pour }); }
     for (const k in this.spell) if (this.spell[k].cd > 0) this.spell[k].cd -= dt;
     if (this.comboT > 0 && (this.comboT -= dt) <= 0) this.combo = 0;
     while (this.queue.length && this.queue[0].t <= this.time) { const q = this.queue.shift(); this.spawn(q.type, this.spawns[q.lane % this.spawns.length], 0, q.wave); }
@@ -877,7 +881,7 @@ class Game {
   waveDone() {
     let c = 0; while (this.paid < this.wave) { this.paid++; c += 14 + 3 * Math.min(this.paid, 20); if (!this.stage.nocards && this.paid % 3 === 2 && this.paid < this.total) this.cardDue++; }
     this.gain(c); let i = 0; if (this.mod.interest) { i = Math.min(70, Math.floor(this.coins * this.mod.interest)); this.gain(i); }
-    this.steam = 0; this.phase = 'build'; this.idle = 0; this.emit('clear', { n: this.wave, coin: c, interest: i });
+    this.steam = 0; if (this.pour) { this.pour = false; this.emit('rain', { on: false }); } this.rainT = 6; this.phase = 'build'; this.idle = 0; this.emit('clear', { n: this.wave, coin: c, interest: i });
     if (this.wave >= this.total) { this.phase = 'won'; this.emit('won', { stars: this.stars() }); return; }
     if (this.cardDue > 0) { this.offer = this.drawCards(); this.emit('offer', {}); }
   }

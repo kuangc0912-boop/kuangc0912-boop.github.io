@@ -68,6 +68,8 @@ const PROPS = {
   light: { name: '小綠人', tap: '點紅綠燈', cost: 70, red: 4, cd: 35, ask: '按紅燈', how: '紅燈 4 秒，走路的妖怪全部停下來，頭目也會。', use: '妖怪擠在攤位旁邊的時候按。', on: '紅燈！' },
   fan: { name: '大風扇', tap: '點大風扇', cost: 50, last: 25, cd: 12, ask: '開風扇', how: '把霧吹散 25 秒，攤位的範圍變回原來的大小。頭目噴的熱氣也吹得掉。', use: '妖怪走到攤位旁邊的時候再開。', on: '風扇開著，霧散了。' },
 };
+/* 陣雨：有 rain 的關卡，打波的時候每隔 off 秒下 on 秒大雨。下雨時路很滑，走路的妖怪快 spd；麻辣鍋燒的時間乘 burn */
+const RAIN = { on: 8, off: 14, spd: .25, burn: .5 };
 /* 霧：0 沒有霧、1 有霧、2 頭目噴的熱氣。攤位的範圍要乘上這個數字；range 是最小範圍，旁邊的路一定餵得到 */
 const FOG = { mul: [1, .75, .55], range: 1.15, steam: 6 };
 
@@ -219,6 +221,10 @@ const FOES = {
     desc: '幫旁邊的妖怪擦乾淨，讓牠們不會變慢、也不會被凍住或打暈。要先餵飽她。', lore: '幫人打掃屋子的鬼，一點灰塵都不留。' },
   ons: { name: '泡湯鬼', hp: 330, spd: 0.85, coin: 15, cost: 1, gap: 1.1, r: 0.28, love: 'icy', hate: 'spicy', soak: 2, hungry: .25,
     desc: '走到溫泉旁邊，會停下來泡 2 秒。泡完又餓了一些。趁牠泡湯多餵幾口。', lore: '毛巾頂在頭上，水盆拿在手上，走到哪泡到哪。' },
+  jlf: { name: '水母鬼', hp: 260, spd: 0.8, coin: 12, cost: 1, gap: 1.2, r: 0.3, love: 'salty', hate: 'spicy', split: ['jls', 2],
+    desc: '軟軟的，吃飽會分成兩隻小水母。', lore: '雨下太大，從港口漂上岸找東西吃。' },
+  jls: { name: '小水母', hp: 70, spd: 1.35, coin: 3, cost: 1, gap: 0.5, r: 0.2, love: 'salty', hate: 'spicy',
+    desc: '水母鬼分出來的，跑得很快。' },
   skn: { name: '蛇皮', hp: 1, spd: 0, coin: 0, cost: 0, gap: 1, r: 0.4, decoy: true, desc: '蛇郎君脫下來的皮。攤位會先餵它。' },
   kng: { name: '大肚鬼王', hp: 4600, spd: 0.5, coin: 90, cost: 5, gap: 1, r: 0.6, love: 'salty', boss: true, split: ['fat', 2],
     title: '廟口的無底洞', desc: '頭目。吃飽後會跑出兩隻大肚鬼。' },
@@ -232,10 +238,12 @@ const FOES = {
     title: '帶著聘禮來的，只是有點餓', desc: '頭目。每隔幾秒脫一層皮，攤位會先餵那層皮。用一次餵一群的攤位，兩個都吃得到。' },
   niu: { name: '地牛', hp: 40000, spd: 0.4, coin: 400, cost: 6, gap: 1, r: 0.76, love: 'icy', hate: 'spicy', boss: true, quake: true,
     title: '睡到一半肚子餓，翻了個身', desc: '頭目。每隔幾秒翻身，震歪 3 台攤位。點一下歪掉的攤位，馬上扶正。' },
+  shk: { name: '鯊魚巨嘴', hp: 52000, spd: 0.46, coin: 500, cost: 6, gap: 1, r: 0.74, love: 'icy', hate: 'sweet', boss: true, dive: true,
+    title: '雨天出港，專吃路邊攤', desc: '頭目。每隔幾秒潛進水裡 2.5 秒，這時候只有糖葫蘆和溫泉蛋餵得到。' },
   eel: { name: '鱸鰻精', hp: 46000, spd: 0.46, coin: 450, cost: 6, gap: 1, r: 0.72, love: 'salty', hate: 'sweet', boss: true, steam: true,
     title: '連木桶一起搬來，泡湯不用排隊', desc: '頭目。每隔幾秒噴熱氣，攤位的範圍會變得很小。開風扇就能吹散。' },
 };
-const FOE_ORDER = ['gho', 'mky', 'ppr', 'fat', 'wtr', 'jsh', 'hat', 'fsh', 'pky', 'chr', 'lin', 'wug', 'ltn', 'otw', 'jin', 'ons', 'kng', 'tig', 'nia', 'tao', 'snk', 'niu', 'eel'];
+const FOE_ORDER = ['gho', 'mky', 'ppr', 'fat', 'wtr', 'jsh', 'hat', 'fsh', 'pky', 'chr', 'lin', 'wug', 'ltn', 'otw', 'jin', 'ons', 'jlf', 'jls', 'kng', 'tig', 'nia', 'tao', 'snk', 'niu', 'eel', 'shk'];
 
 /* ───────── 英雄 ───────── */
 const HEROES = {
@@ -316,6 +324,7 @@ const WORLDS = [
   { id: 'rail',   name: '鐵道老街' },
   { id: 'city',   name: '鬧區夜市' },
   { id: 'onsen',  name: '溫泉老街' },
+  { id: 'rain',   name: '雨港廟口' },
 ];
 
 /* 12/29 調難（第一版）：試玩資料顯示 2-2 到 6-3 幾乎每局都過、供品剩 19～20 份。
@@ -439,6 +448,22 @@ const STAGES = [
     map: ['T.o..o#.', '.######.', 'o#oo.o..', '.####o.o', '..oo#.#.', '.####o#o', 'o#oo..#.', '.#o.oo#o', '.######.', 'T.o....T'],
     edges: { a: { p: [[6, -1], [6, 1], [1, 1], [1, 3], [4, 3], [4, 5], [1, 5], [1, 8], [6, 8], [6, 4]] } }, spawns: ['a'],
     waves: ['ons12 &gho16/.4', 'hat14 &wug15', 'ltn12 &jsh12', 'ons14/.8 &chr2', 'tao1 &mky20/.35', 'otw14 &jin1', 'pky12 &fat8', 'nia1 &ppr40/.18', 'fsh16 &ons10', 'wtr16 &lin2 &hat10', 'niu1 &gho20/.5', 'jsh18/.6 &jin2 fat10', 'ons20/.7 &ltn14 &chr2', 'eel1 &ons10/1.2 mky16/.7 otw10/.9 &fat8'] },
+  /* 第 8 站：雨港廟口。陣雨＋水母鬼＋鯊魚巨嘴。數值先照溫泉老街抓，試玩後再調 */
+  { id: '8-1', world: 7, name: '雨港夜市', coins: 520, hp: 1.6, slope: .55, lift: [2, 1.27, 1.8, 2.18, 1.27, 1.63, 1.8, 1.9, 0.99, 1, 1.04, 1.17], unlock: [], hint: '下大雨的時候路很滑，妖怪會走比較快；麻辣鍋燒的時間也會變短', rain: 1, props: [{ k: 'pen', at: [3, 1] }],
+    map: ['W#.oo.hh', 'W#o..o.T', 'W#.oo.o.', 'W######.', 'Wo.oo.#o', 'W.o..o#.', 'Wo#####.', 'W.#oo.o.', 'Wo#..o.T', 'T.#.hh..'],
+    edges: { a: { p: [[1, -1], [1, 3], [6, 3], [6, 6], [2, 6], [2, 9]] } }, spawns: ['a'],
+    waves: ['gho24/.3', 'jlf6', 'mky18/.33 &ppr20', 'jlf8 &gho12', 'jsh14 &hat8', 'fat8 &jlf6', 'otw12 &wug10', 'jlf12/.9 &mky14', 'pky10 &chr2', 'fsh14 &jlf8', 'wtr14 &lin2 hat12', 'jlf16/.8 &fat8 jsh12'] },
+
+  { id: '8-2', world: 7, name: '兩條巷子', coins: 540, hp: 1.6, slope: .5, lift: [2, 0.95, 2.6, 0.66, 1.06, 1.65, 1.16, 1.35, 1.18, 1.06, 2.23, 1.55, 0.75], unlock: [], hint: '水母鬼愛吃鹹的，用鹹的攤位把牠們引去走遠的那條巷子', rain: 1, props: [{ k: 'light', at: [4, 4] }],
+    map: ['T.o#o.hh', '.o.#.oo.', 'o.o####.', '.oo#oo#o', 'W.o#.o#.', 'Wo.#oo#o', 'W.o####.', 'Wo.#.oo.', 'W###o..T', 'WTo..hhT'],
+    edges: { a: { p: [[3, -1], [3, 2]], next: ['s', 'l'] }, s: { p: [[3, 2], [3, 6]], next: ['z'] }, l: { p: [[3, 2], [6, 2], [6, 6], [3, 6]], next: ['z'] },
+      z: { p: [[3, 6], [3, 8], [1, 8]] } }, spawns: ['a'],
+    waves: ['mky22/.3', 'jlf10', 'ppr40/.16 &hat8', 'ltn10 &jlf8', 'jsh14 &chr2', 'fat10 &wug10', 'jlf14/.8 &jin1', 'pky12 &hat10', 'otw14/.9 &ltn10', 'fsh14 &jlf10', 'wug25/.3 &lin2', 'wtr16 &jin2 fat8', 'jlf18/.7 &hat14 &chr2 fsh10'] },
+
+  { id: '8-3', world: 7, name: '鯊魚上岸', coins: 560, hp: 1.6, slope: .6, lift: [2, 1.97, 0.6, 1.55, 2.6, 1.86, 1.89, 2.6, 1.67, 2.05, 2.6, 2.43, 1.51, 2.6], unlock: [], hint: '鯊魚巨嘴會潛進水裡，帶糖葫蘆或溫泉蛋才餵得到', rain: 1, props: [{ k: 'chef', at: [2, 3] }],
+    map: ['T.o.oo#W', '.######W', 'o#oo.o.W', '.#.oo.oW', 'o######W', '.o.oo.#W', 'T.oo.o#W', '.######W', 'o#.oo.oW', '.#..hhTW'],
+    edges: { a: { p: [[6, -1], [6, 1], [1, 1], [1, 4], [6, 4], [6, 7], [1, 7], [1, 9]] } }, spawns: ['a'],
+    waves: ['jlf12 &gho16/.4', 'hat14 &wug15', 'ltn12 &jsh12', 'jlf14/.8 &chr2', 'tao1 &mky20/.35', 'otw14 &jin1', 'pky12 &fat8', 'nia1 &ppr40/.18', 'fsh16 &jlf10', 'wtr16 &lin2 &hat10', 'niu1 &gho20/.5', 'jsh18/.6 &jin2 fat10', 'jlf20/.7 &ltn14 &chr2', 'shk1 &jlf10/1.2 mky16/.7 otw10/.9 &fat8'] },
 ];
 
 /* 無盡模式專用地圖 */
@@ -499,7 +524,7 @@ PASS.sum = [0]; for (let i = 0; i < PASS.tiers.length; i++) PASS.sum.push(PASS.s
 /* how 裡的 {slow} 換成數字：hows 是 1、2、3 級各一句，how 就是 1 級的 */
 for (const k in STALLS) { const s = STALLS[k], raw = s.how; s.hows = [0, 1, 2].map(i => raw.replace(/\{(\w+)\}/g, (_, q) => { const v = s[q][i]; return v < 1 ? Math.round(v * 100) : v; })); s.how = s.hows[0]; }
 
-Object.assign(NM, { FLAVORS, REACTIONS, SECRETS, TOOLS, BAG, ITEMS, ITEM_ORDER, PROPS, FOG, STALLS, STALL_ORDER, FOES, FOE_ORDER, HEROES, HERO_ORDER, CARDS, PERKS, SPICE,
+Object.assign(NM, { FLAVORS, REACTIONS, SECRETS, TOOLS, BAG, ITEMS, ITEM_ORDER, PROPS, FOG, RAIN, STALLS, STALL_ORDER, FOES, FOE_ORDER, HEROES, HERO_ORDER, CARDS, PERKS, SPICE,
   WORLDS, STAGES, ENDLESS, DAILY_MODS, SKINS, PATTERN, PASS, COLS: 8, ROWS: 10 });
 NM.stageById = id => id === 'endless' ? ENDLESS : STAGES.find(s => s.id === id);
 })(typeof window !== 'undefined' ? window : globalThis);

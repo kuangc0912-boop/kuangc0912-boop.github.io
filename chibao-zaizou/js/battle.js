@@ -43,7 +43,7 @@ class Battle {
     /* 最上面一排有攤位格的地圖，上緣多留半格，屋頂上的招牌食物才不會被棚子或頭目條蓋住 */
     const k = this.game && this.game.plots.some(p => p.r === 0) ? .45 * Math.min(r.width / 8, r.height / 10.45) : 0; this.view.layout(W, H, { x: r.left - o.left, y: r.top - o.top + k, w: r.width, h: r.height - k });
   }
-  scene() { const g = this.game; this.snd.scene(this.boss ? 'boss' : g.phase === 'wave' ? 'wave' : 'build', [0, 2, -3, -5, 3, -2, 5][g.stage.world]); }
+  scene() { const g = this.game; this.snd.scene(this.boss ? 'boss' : g.phase === 'wave' ? 'wave' : 'build', [0, 2, -3, -5, 3, -2, 5, -1][g.stage.world]); }
   /* 餵飽數計入通行證 */
   bank() { const g = this.game; if (!g) return; const n = g.stats.fed - this.banked; if (n > 0) { this.save.fed += n; this.banked = g.stats.fed; } for (const k in g.stats.seen) this.save.seen[k] = 1; NM.Save.put(); }
   keep() { const g = this.game, s = g && g.save(); if (s) { this.save.run = { g: s, mode: { ...this.mode, revived: this.revived, banked: this.banked } }; NM.Save.soon(); } }
@@ -63,6 +63,7 @@ class Battle {
     const g = this.game, d = this.save; this.view.on(e); this.snd.on(e, g); if (REWAY[e.t]) this.wayDirty = true;
     switch (e.t) {
       case 'spawn': if (e.boss) { this.boss = e.f; this.bossUp(e.f); this.scene(); } if (!d.known[e.f.type]) { d.known[e.f.type] = 1; NM.Save.soon(); if (!e.boss) { this.foeQ.push(e.f.type); } } break;
+      case 'rain': if (e.on) this.banner('下大雨了！', '路很滑，妖怪走比較快；麻辣鍋燒不久', false); else this.banner('雨停了', '', false); break;
       case 'wave': if (e.boss && this.speed > 1) { this.speed = 1; this.el.speed.textContent = '1×'; } this.banner(e.boss ? '頭目來了！' : g.wave === g.total ? '最後一波' : `第 ${e.n} 波`, e.boss ? this.bossLine(e.n) : '', e.boss); this.scene(); if (this.slotKind === 'claw') this.slot(null); break;
       case 'fed': if (e.boss && this.boss === e.f) { this.boss = g.foes.find(f => f.boss && !f.gone) || null; if (!this.boss) this.el.boss.hidden = true; else this.bossUp(this.boss); this.scene(); } if (g.combo && this.ui.sel) this.slotDirty = true; break;
       case 'clear': this.view.text(`這波過關！+${e.coin + e.interest} 元`, 4, 4.6, { size: .42, c: NM.Art.SUN, life: 1.5, pop: 1 }); this.scene(); this.bank(); if (g.phase !== 'won') this.keep(); break;
