@@ -19,9 +19,10 @@ const WORLD = [
   { ground: '#6f7d43', shade: '#637039', light: '#84934f', road: '#d9d0bd', curb: '#998f7d', edge: '#3d4722', pave: 'rgba(92,82,64,.42)', dusk: '30,24,58', dim: .19, glow: '255,196,110', trees: ['tree', 'pine', 'tree'], house: 'sta', solo: 1, bits: ['sky', 'bench', 'lamp', 'trunk', 'sky', 'bush'] },
   { ground: '#3a4672', shade: '#323d66', light: '#475589', road: '#b3b7c6', curb: '#747b95', edge: '#1c233f', pave: 'rgba(255,255,255,.62)', dusk: '16,12,44', dim: .20, glow: '255,200,130', trees: ['tree'], house: 'mall', solo: 1, bits: ['scooter', 'slamp', 'cone', 'vend', 'stools', 'scooter'] },
   { ground: '#466672', shade: '#3c5964', light: '#55788a', road: '#d3c6b2', curb: '#94846f', edge: '#22353f', pave: 'rgba(92,78,62,.42)', dusk: '18,24,50', dim: .18, glow: '255,190,112', trees: ['pine', 'maple', 'pine'], house: 'tea', bits: ['lamp', 'stone', 'bush', 'plant', 'stone', 'crate'] },
+  { ground: '#3d5a6e', shade: '#344f61', light: '#4a6c82', road: '#c9c2b4', curb: '#8a8273', edge: '#1d2e3a', pave: 'rgba(60,70,84,.42)', dusk: '14,22,46', dim: .21, glow: '255,196,120', trees: ['tree', 'bush'], house: 'shop', bits: ['net', 'crate', 'lamp', 'stools', 'crate'] },
 ];
 const HOUSE = { shop: 1, tea: 1, hut: 1, sta: 1, mall: 1 }, GLOWS = { lamp: 1, slamp: 1, sky: 1, vend: 1, ...HOUSE };
-const TALL = { gho: 56, mky: 63, ppr: 53, fat: 67, wtr: 61, jsh: 66, hat: 62, fsh: 58, pky: 62, lin: 70, chr: 56, ons: 60, eel: 86, kng: 92, tig: 100, nia: 108, tao: 108, wug: 52, ltn: 60, otw: 60, jin: 64, skn: 53, snk: 110, niu: 104 };
+const TALL = { gho: 56, mky: 63, ppr: 53, fat: 67, wtr: 61, jsh: 66, hat: 62, fsh: 58, pky: 62, lin: 70, chr: 56, ons: 60, jlf: 60, jls: 40, eel: 86, shk: 96, kng: 92, tig: 100, nia: 108, tao: 108, wug: 52, ltn: 60, otw: 60, jin: 64, skn: 53, snk: 110, niu: 104 };
 const NOFLIP = { fat: 1, kng: 1, tig: 1 };
 const SHOTNAME = h => h.type === 'boba' ? (h.big ? 'bobaBig' : 'boba') : h.type === 'ice' ? (h.big ? 'iceBig' : 'ice') : h.type === 'sausage' ? (h.spec === 1 ? 'dabao' : 'sausage') : h.type === 'tanghulu' ? (h.spec === 0 ? 'tangBig' : 'tanghulu') : h.type === 'egg' ? (h.spec === 0 ? 'eggBig' : 'egg') : h.type;
 
@@ -327,8 +328,15 @@ class View {
     for (const e of G.spawns) list.push(e.ys[0] < 0 ? .94 : e.ys[0] + .1, 5, e);
     const n = list.length / 3, idx = this._idx || (this._idx = []); idx.length = 0; for (let i = 0; i < n; i++) idx.push(i); idx.sort((a, b) => list[a * 3] - list[b * 3]);
     for (const i of idx) { const o = list[i * 3 + 2]; switch (list[i * 3 + 1]) { case 0: this.blit(this.decorSprite(o.name, o.v), this.px(o.x), this.py(o.y), o.s * o.flip, o.s, o.name === 'wisp' ? Math.sin(t * 2 + o.x) * .1 : 0); break; case 1: this.drawStall(o, t); break; case 2: this.drawFoe(o, t); break; case 3: this.drawHero(o, t); break; case 4: this.drawTable(); break; case 5: this.drawGate(o); break; case 6: this.drawProp(o, t, ui); break; case 7: this.drawTrain(o); break; case 8: this.blit(this.decorSprite('onsen', 0), this.px(o.x), this.py(o.y + .2)); } }
-    this.base(); for (const h of G.shots) this.drawShot(h); this.base(); this.drawFog(dt, t); this.drawSigns(dt, t); this.drawTags(t); this.drawFx(dt); if (this.fx) this.drawMotes(dt, t); this.drawAim(t, ui);
+    this.base(); for (const h of G.shots) this.drawShot(h); this.base(); this.drawFog(dt, t); this.drawRain(dt, t); this.drawSigns(dt, t); this.drawTags(t); this.drawFx(dt); if (this.fx) this.drawMotes(dt, t); this.drawAim(t, ui);
     if (this.flash > 0) { this.flash = Math.max(0, this.flash - dt * 2.4); g.setTransform(this.dpr, 0, 0, this.dpr, 0, 0); const v = g.createRadialGradient(this.W / 2, this.H / 2, Math.min(this.W, this.H) * .3, this.W / 2, this.H / 2, Math.max(this.W, this.H) * .7); v.addColorStop(0, 'rgba(229,40,40,0)'); v.addColorStop(1, `rgba(229,40,40,${this.flash * .55})`); g.fillStyle = v; g.fillRect(0, 0, this.W, this.H); }
+  }
+  /* 陣雨：下大雨時畫斜斜的雨絲，停了慢慢淡掉 */
+  drawRain(dt, t) {
+    const G = this.game; if (!G.stage.rain) return; this.wet = clamp((this.wet || 0) + (G.pour ? dt * 1.5 : -dt * .8), 0, 1); if (this.wet < .02) return;
+    const g = this.g, S = this.S, n = this.fx ? 90 : 40; g.save(); g.strokeStyle = `rgba(210,232,250,${.5 * this.wet})`; g.lineWidth = Math.max(1, S * .025); g.beginPath();
+    for (let i = 0; i < n; i++) { const x = ((i * 97.3 + t * 2.2) % 9.6) - .8, y = ((i * 53.7 + t * 11 * (1 + (i % 3) * .2)) % 11.2) - .6; g.moveTo(this.px(x), this.py(y)); g.lineTo(this.px(x - .12), this.py(y + .45)); }
+    g.stroke(); g.fillStyle = `rgba(20,40,70,${.14 * this.wet})`; g.fillRect(this.px(-1), this.py(-1), S * 10, S * 12); g.restore();
   }
   /* 霧：一團一團慢慢飄。風扇一開就往外吹散，頭目噴熱氣的時候變濃 */
   drawFog(dt, t) {
@@ -526,7 +534,7 @@ class View {
     if (h.id === 'cat') return; this.base();
   }
   drawTable() { const G = this.game, k = clamp(G.lives / G.maxLives, 0, 1), n = Math.ceil(k * 6), x = this.px(G.goal.x), y = this.py(G.goal.y + .34); this.hitT += 1 / 60; const q = this.hitT < .35 ? Math.sin(this.hitT * 60) * .06 * (1 - this.hitT / .35) : 0; this.blit(this.sprite('table' + n, 120, 92, 60, 80, g => A.table(g, n / 6)), x, y, .98, .98, q); }
-  drawGate(e) { const x = clamp(e.xs[0], .25, 7.75), top = e.ys[0] < 0; this.blit(this.sprite('gate', 124, 112, 62, 98, g => A.gate(g)), this.px(top ? e.xs[0] : x), this.py(top ? .96 : e.ys[0] + .3), .84, .84); }
+  drawGate(e) { const x = clamp(e.xs[0], .25, 7.75), top = e.ys[0] < 0; this.blit(this.sprite('gate', 124, 112, 62, 98, g => A.gate(g)), this.px(top ? e.xs[0] : x), this.py(top ? .96 : Math.min(e.ys[0] + .3, 9.92)), .84, .84); }
 
   drawShot(h) {
     if (h.delay > 0) return; const S = this.S, g = this.g, x = this.px(h.x), y = this.py(h.y) - (h.z || 0) * S, name = SHOTNAME(h); let rot = 0, k = 1; const s = this.sprite('b:' + name, 116, 60, 58, 30, q => A.SHOT[name](q));

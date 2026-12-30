@@ -99,22 +99,24 @@ class Poster {
 }
 
 /* ───────── 關卡地圖 ───────── */
-const SEC = 424, TOP = 26, SIDE = [-.17, .19, .16];
-/* 每個夜市三關；奇偶夜市左右鏡射，頭目站在第三關的對面 */
-function mapNodes(W) { const cx = W / 2, w = Math.min(W, 600); return NM.STAGES.map((s, n) => ({ s, n, x: cx + SIDE[n % 3] * w * (s.world & 1 ? -1 : 1), y: TOP + s.world * SEC + 118 + (n % 3) * 116 })); }
-const mapHeight = () => TOP + NM.WORLDS.length * SEC + 40;
+const SEC = 424, TOP = 26, SIDE = [-.17, .19, .16], STEP = 116;
+/* 每個夜市預設三關，多一關就多一格高；奇偶夜市左右鏡射，頭目站在每個夜市最後一關的對面 */
+const perWorld = i => NM.STAGES.filter(s => s.world === i).length, secH = i => SEC + Math.max(0, perWorld(i) - 3) * STEP;
+const secTop = i => { let y = TOP; for (let k = 0; k < i; k++) y += secH(k); return y; };
+function mapNodes(W) { const cx = W / 2, w = Math.min(W, 600); return NM.STAGES.map((s, n) => { const k = NM.STAGES.slice(0, n).filter(o => o.world === s.world).length; return { s, n, k, last: k === perWorld(s.world) - 1, x: cx + SIDE[k % 3] * w * (s.world & 1 ? -1 : 1), y: secTop(s.world) + 118 + k * STEP }; }); }
+const mapHeight = () => secTop(NM.WORLDS.length) + 40;
 function paintMap(cv, W, save) {
   const H = mapHeight(), d = Math.min(DPR(), Math.sqrt(12e6 / (W * H))), nodes = mapNodes(W); cv.width = W * d; cv.height = H * d; cv.style.width = W + 'px'; cv.style.height = H + 'px'; const g = cv.getContext('2d'); g.scale(d, d); g.lineCap = g.lineJoin = 'round'; const LOOK = NM.WORLD_LOOK, r = new NM.RNG(2024);
-  NM.WORLDS.forEach((w, i) => { const c = LOOK[i], y = TOP + i * SEC - 26; g.fillStyle = c.edge; wavy(g, W, y - 5, H); g.fillStyle = c.ground; wavy(g, W, y, H); g.fillStyle = c.shade; for (let k = 0; k < W / 26; k++) { g.globalAlpha = .6; g.beginPath(); g.ellipse(r.range(0, W), y + r.range(40, SEC), r.range(26, 70), r.range(10, 24), 0, 0, TAU); g.fill(); } g.globalAlpha = 1; });
+  NM.WORLDS.forEach((w, i) => { const c = LOOK[i], y = secTop(i) - 26; g.fillStyle = c.edge; wavy(g, W, y - 5, H); g.fillStyle = c.ground; wavy(g, W, y, H); g.fillStyle = c.shade; for (let k = 0; k < W / 26 * secH(i) / SEC; k++) { g.globalAlpha = .6; g.beginPath(); g.ellipse(r.range(0, W), y + r.range(40, secH(i)), r.range(26, 70), r.range(10, 24), 0, 0, TAU); g.fill(); } g.globalAlpha = 1; });
   /* 夜色：每個夜市往下漸暗，左右兩邊再暗一點 */
-  NM.WORLDS.forEach((w, i) => { const y = TOP + i * SEC - 26, l = g.createLinearGradient(0, y, 0, y + SEC); l.addColorStop(0, 'rgba(14,14,46,.10)'); l.addColorStop(1, 'rgba(14,14,46,.34)'); g.fillStyle = l; g.fillRect(0, i ? y : 0, W, i === NM.WORLDS.length - 1 ? H - y : SEC + (i ? 0 : y)); });
+  NM.WORLDS.forEach((w, i) => { const y = secTop(i) - 26, l = g.createLinearGradient(0, y, 0, y + secH(i)); l.addColorStop(0, 'rgba(14,14,46,.10)'); l.addColorStop(1, 'rgba(14,14,46,.34)'); g.fillStyle = l; g.fillRect(0, i ? y : 0, W, i === NM.WORLDS.length - 1 ? H - y : secH(i) + (i ? 0 : y)); });
   { const q = Math.min(150, W * .3); for (const e of [0, W]) { const l = g.createLinearGradient(e, 0, e ? W - q : q, 0); l.addColorStop(0, 'rgba(12,12,40,.34)'); l.addColorStop(1, 'rgba(12,12,40,0)'); g.fillStyle = l; g.fillRect(e ? W - q : 0, 0, q, H); } }
   const open = nodes.findIndex(o => !save.stars[o.s.id]), end = nodes.length - 1, last = save.all || open < 0 ? end : open, path = to => { const p = new Path2D(); p.moveTo(nodes[0].x, -20); const P = [{ x: nodes[0].x + 30, y: -20 }, ...nodes.slice(0, to + 1)]; if (to === end) P.push({ x: W / 2, y: H + 30 }); p.moveTo(P[0].x, P[0].y); for (let i = 1; i < P.length; i++) { const a = P[i - 1], b = P[i], m = (a.y + b.y) / 2; p.bezierCurveTo(a.x, m, b.x, m, b.x, b.y); } return p; };
   const full = path(end), st = (p, c, w) => { g.strokeStyle = c; g.lineWidth = w; g.stroke(p); }; st(full, 'rgba(20,10,30,.45)', 40); st(full, '#8a7a72', 32); st(full, '#a59488', 25); const done = path(last); st(done, '#7a4a2a', 36); st(done, '#ecce9d', 26); g.setLineDash([1, 13]); st(done, 'rgba(140,84,40,.5)', 5); g.setLineDash([]);
   /* 佈景：避開節點與道路 */
   const items = [], near = (x, y, q) => items.some(o => Math.abs(o.x - x) < q && Math.abs(o.y - y) < q * .8), roadX = y => { let a = nodes[0], b = nodes[0]; for (const n of nodes) { if (n.y <= y) a = n; if (n.y >= y) { b = n; break; } b = n; } if (a === b) return a.x; const k = (y - a.y) / (b.y - a.y); return a.x + (b.x - a.x) * (k * k * (3 - 2 * k)); };
-  NM.WORLDS.forEach((w, i) => { const c = LOOK[i], y0 = TOP + i * SEC; for (let k = 0; k < 26 + W / 26; k++) { const x = r.range(14, W - 14), y = r.range(y0 + 66, y0 + SEC - 6), rx = roadX(y), big = r.chance(.62); if (x < 170 && y < y0 + 92 || Math.abs(x - rx) < (big ? 92 : 76) || nodes.some(n => Math.abs(n.x - x) < 98 && y > n.y - 44 && y < n.y + 74) || near(x, y, big ? 62 : 44)) continue; items.push({ x, y, k: big ? (r.chance(.24) ? c.house : r.pick(c.trees)) : r.pick(c.bits), s: big ? 1.05 : .84, v: r.int(3) }); } });
-  nodes.forEach(n => { if (n.n % 3 !== 2) return; const boss = ['kng', 'tig', 'nia', 'tao', 'snk', 'niu', 'eel'][n.s.world], side = n.x < W / 2 ? 1 : -1; items.push({ x: clamp(n.x + side * 150, 64, W - 64), y: n.y + 34, boss, mood: save.stars[n.s.id] ? 2 : 0, s: 1.02 }); });
+  NM.WORLDS.forEach((w, i) => { const c = LOOK[i], y0 = secTop(i), h = secH(i); for (let k = 0; k < (26 + W / 26) * h / SEC; k++) { const x = r.range(14, W - 14), y = r.range(y0 + 66, y0 + h - 6), rx = roadX(y), big = r.chance(.62); if (x < 170 && y < y0 + 92 || Math.abs(x - rx) < (big ? 92 : 76) || nodes.some(n => Math.abs(n.x - x) < 98 && y > n.y - 44 && y < n.y + 74) || near(x, y, big ? 62 : 44)) continue; items.push({ x, y, k: big ? (r.chance(.24) ? c.house : r.pick(c.trees)) : r.pick(c.bits), s: big ? 1.05 : .84, v: r.int(3) }); } });
+  nodes.forEach(n => { if (!n.last) return; const boss = ['kng', 'tig', 'nia', 'tao', 'snk', 'niu', 'eel', 'shk'][n.s.world], side = n.x < W / 2 ? 1 : -1; items.push({ x: clamp(n.x + side * 150, 64, W - 64), y: n.y + 34, boss, mood: save.stars[n.s.id] ? 2 : 0, s: 1.02 }); });
   /* 掛著燈籠的樹、路燈、茶樓、大樓，旁邊有一圈光 */
   const GLOW = { tree: [16, -18, 46], lamp: [-3, -40, 56], tea: [0, -24, 60], hut: [0, -20, 44], shop: [0, -22, 54], sta: [0, -22, 48], mall: [0, -34, 58, '255,120,190'], sky: [0, -24, 50], slamp: [-6, -44, 46], wisp: [0, -12, 34, '120,255,225'], lotus: [0, -8, 40] }, glow = (x, y, q, c, a) => { const l = g.createRadialGradient(x, y, 0, x, y, q); l.addColorStop(0, `rgba(${c},${a})`); l.addColorStop(.45, `rgba(${c},${a * .42})`); l.addColorStop(1, `rgba(${c},0)`); g.fillStyle = l; g.fillRect(x - q, y - q, q * 2, q * 2); };
   items.sort((a, b) => a.y - b.y); const show = items.filter(o => o.boss || !items.some(b => b.boss && Math.abs(b.x - o.x) < 76 && Math.abs(b.y - 30 - o.y) < 70)); for (const o of show) { const L = o.boss ? null : GLOW[o.k]; if (L) glow(o.x + L[0] * o.s, o.y + L[1] * o.s + 10, L[2] * 1.25, L[3] || '255,160,74', .34); }
@@ -136,5 +138,5 @@ class ClawAnim {
   }
   get busy() { return this.t < 1.2; }
 }
-Object.assign(NM, { MAP: { SEC, TOP }, Poster, ClawAnim, mapNodes, mapHeight, paintMap, drawTitle: title });
+Object.assign(NM, { MAP: { SEC, TOP, top: secTop }, Poster, ClawAnim, mapNodes, mapHeight, paintMap, drawTitle: title });
 })(typeof window !== 'undefined' ? window : globalThis);
