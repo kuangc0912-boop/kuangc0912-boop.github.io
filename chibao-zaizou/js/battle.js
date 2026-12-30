@@ -45,7 +45,7 @@ class Battle {
   }
   scene() { const g = this.game; this.snd.scene(this.boss ? 'boss' : g.phase === 'wave' ? 'wave' : 'build', [0, 2, -3, -5, 3, -2, 5, -1][g.stage.world]); }
   /* 餵飽數計入通行證 */
-  bank() { const g = this.game; if (!g) return; const n = g.stats.fed - this.banked; if (n > 0) { this.save.fed += n; this.banked = g.stats.fed; } for (const k in g.stats.seen) this.save.seen[k] = 1; NM.Save.put(); }
+  bank() { const g = this.game; if (!g) return; const n = g.stats.fed - this.banked; if (n > 0) { this.save.fed += n; this.banked = g.stats.fed; NM.Save.tick('fed', n); } for (const k in g.stats.seen) this.save.seen[k] = 1; NM.Save.put(); }
   keep() { const g = this.game, s = g && g.save(); if (s) { this.save.run = { g: s, mode: { ...this.mode, revived: this.revived, banked: this.banked } }; NM.Save.soon(); } }
 
   /* ───────── 每一格 ───────── */
@@ -60,13 +60,13 @@ class Battle {
   /* 進行中挑位置時，時間放慢，才有空看說明 */
   slowmo() { const u = this.ui; return this.game.phase === 'wave' && (u.drag && u.drag.on && u.drag.k !== 'spell' || (u.arm && u.arm.k === 'build' || this.slotKind === 'bag') && performance.now() - this.armAt < 5000) ? .35 : 1; }
   handle(e) {
-    const g = this.game, d = this.save; this.view.on(e); this.snd.on(e, g); if (REWAY[e.t]) this.wayDirty = true;
+    const g = this.game, d = this.save; this.view.on(e); this.snd.on(e, g); if (REWAY[e.t]) this.wayDirty = true; if (QUEST[e.t]) NM.Save.tick(QUEST[e.t]); if (NM.Save.fin.length && !this.over) this.app.praise();
     switch (e.t) {
       case 'spawn': if (e.boss) { this.boss = e.f; this.bossUp(e.f); this.scene(); } if (!d.known[e.f.type]) { d.known[e.f.type] = 1; NM.Save.soon(); if (!e.boss) { this.foeQ.push(e.f.type); } } break;
       case 'rain': if (e.on) this.banner('下大雨了！', '路很滑，妖怪走比較快；麻辣鍋燒不久', false); else this.banner('雨停了', '', false); break;
       case 'wave': if (e.boss && this.speed > 1) { this.speed = 1; this.el.speed.textContent = '1×'; } this.banner(e.boss ? '頭目來了！' : g.wave === g.total ? '最後一波' : `第 ${e.n} 波`, e.boss ? this.bossLine(e.n) : '', e.boss); this.scene(); if (this.slotKind === 'claw') this.slot(null); break;
-      case 'fed': if (e.boss && this.boss === e.f) { this.boss = g.foes.find(f => f.boss && !f.gone) || null; if (!this.boss) this.el.boss.hidden = true; else this.bossUp(this.boss); this.scene(); } if (g.combo && this.ui.sel) this.slotDirty = true; break;
-      case 'clear': this.view.text(`這波過關！+${e.coin + e.interest} 元`, 4, 4.6, { size: .42, c: NM.Art.SUN, life: 1.5, pop: 1 }); this.scene(); this.bank(); if (g.phase !== 'won') this.keep(); break;
+      case 'fed': NM.Save.tick('combo', g.combo); if (e.f && e.f.boss) NM.Save.tick('boss'); if (e.boss && this.boss === e.f) { this.boss = g.foes.find(f => f.boss && !f.gone) || null; if (!this.boss) this.el.boss.hidden = true; else this.bossUp(this.boss); this.scene(); } if (g.combo && this.ui.sel) this.slotDirty = true; break;
+      case 'clear': this.view.text(`這波過關！+${e.coin + e.interest} 元`, 4, 4.6, { size: .42, c: NM.Art.SUN, life: 1.5, pop: 1 }); this.scene(); this.bank(); if (g.endless) NM.Save.tick('night', g.wave); if (g.phase !== 'won') this.keep(); break;
       case 'react': { const id = e.sk || e.key; for (const k of [e.key, e.sk]) if (k && !d.found[k]) { d.found[k] = 1; NM.Save.soon(); if (k === id && !this.app.root.classList.contains('first')) this.app.toast(e.sk ? `隱藏菜單「${NM.SECRETS[e.sk].name}」：效果 1.7 倍！` : `${NM.REACTIONS[e.key].name}：${NM.REACTIONS[e.key].fx}！`, 1); } this.used.react = 1; break; }
       case 'leak': this.leaks[e.f.type] = (this.leaks[e.f.type] | 0) + e.n; if (this.boss === e.f && !e.again) { this.boss = null; this.el.boss.hidden = true; } break;
       case 'build': case 'upgrade': case 'merge': case 'move': case 'sell': case 'card': if (this.ui.sel && this.ui.sel.sold || this.ui.sel && !g.stalls.includes(this.ui.sel)) this.slot(null); else if (this.slotKind === 'stall') this.slotDirty = true; this.hv.coins = null; if (g.phase === 'build') this.keep(); this.used[e.t] = 1; break;
@@ -330,6 +330,8 @@ class Battle {
   }
   bestPlot(type) { const g = this.game, R = STALLS[type].range[0]; let b = null, bs = -1; for (const p of g.plots) if (!p.stall) { let n = 0; for (const id in g.edges) { const e = g.edges[id]; for (let i = 0; i < e.n; i += 3) if (e.ys[i] > 0 && Math.hypot(e.xs[i] - p.x, e.ys[i] - p.y) <= R) n++; } if (n > bs) { bs = n; b = p; } } return b; }
 }
+/* 這些事會算進每日任務 */
+const QUEST = { upgrade: 'up', skill: 'skill', crack: 'crack', claw: 'claw', react: 'react' };
 /* 帶玩前兩步的字：還沒選攤位、選好了、正在拖，各講一句 */
 const put = (t, first) => b => b.ui.drag && b.ui.drag.on ? '拖到<b>發亮的格子</b>再放開。' : b.ui.arm && b.ui.arm.k === 'build' ? '點<b>發亮的格子</b>。' : first;
 const place = t => b => b.ui.arm && b.ui.arm.k === 'build' ? { plot: b.bestPlot(b.ui.arm.type) } : `[data-type=${t}]`;

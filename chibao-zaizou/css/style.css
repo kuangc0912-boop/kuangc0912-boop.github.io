@@ -521,3 +521,23 @@ input[type=range] { width: min(52%, 260px); height: 44px; margin: 0; accent-colo
 .load i { display: block; width: 6%; height: 100%; border-radius: 4px; background: var(--sun); transition: width .25s; }
 /* 第一次玩 1-1：先不放塞飯、鞭炮、加菜，只留「開始」 */
 .first .ctrl .tool { display: none; }
+/* 每天：簽到和任務 */
+.two.three { grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.two.three > .btn { padding: 4px 2px; white-space: nowrap; }
+.days { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 10px; }
+.days > div { position: relative; padding: 4px 2px 5px; border: 2.5px solid transparent; border-radius: 12px; background: #f3dfbd; text-align: center; line-height: 1.2; }
+.days .big { grid-column: span 2; background: #ffe08a; }
+.days .now { border-color: var(--red); background: var(--paper); }
+.days i { display: block; font-style: normal; font-size: 12px; color: #57434f; }
+.days em { display: flex; justify-content: center; gap: 12px; font-style: normal; }
+.days em span { display: grid; justify-items: center; }
+.days b { font-size: 14px; white-space: nowrap; }
+.days .ok em { opacity: .35; }
+.days .ok::after { content: "已領"; position: absolute; left: 50%; top: 58%; padding: 0 9px; border: 2px solid var(--ink); border-radius: 9px; background: var(--jade); color: #fff; font-size: 13px; line-height: 1.5; white-space: nowrap; transform: translate(-50%, -50%) rotate(-8deg); }
+.box .h3 { margin-top: 14px; font-size: 19px; }
+.box .next { display: flex; align-items: center; justify-content: center; gap: 5px; margin-top: 9px; font-size: 15px; }
+.next span { display: inline-flex; align-items: center; gap: 3px; color: var(--ink); }
+.tasks { margin-top: 7px; gap: 7px; }
+.tasks .item { padding: 6px 11px; } .tasks .tx b { font-size: 16px; } .tasks .meter { margin-top: 3px; }
+.tasks .done .tx { opacity: .55; }
+.pay { display: inline-flex; align-items: center; gap: 3px; font-size: 17px; font-weight: 700; }

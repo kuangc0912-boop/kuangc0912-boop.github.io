@@ -8,6 +8,7 @@ const NM = root.NM, KEY = 'chibao.save.v1', S = NM.STAGES;
 const fresh = () => ({
   v: 1, stars: {}, hot: {}, tokens: 0, fed: 0, seen: {}, found: {}, perks: {}, skins: ['classic'], skin: 'classic', pro: false, got: { free: 0, pro: 0 },
   best: 0, daily: { date: '', done: false, best: 0 }, loadout: [], hero: 'ama', diff: 1, set: { music: .5, sfx: .8, mute: false, fx: true, auto: false, speed: 1 }, tut: {}, known: {}, run: null, all: false, wins: 0, t: 0, epoch: 0,
+  sign: { date: '', n: 0 }, quest: { date: '', ids: [], n: [0, 0, 0], got: [0, 0, 0], gift: '' }, /* 簽到、今天的三個任務 */
   bag: { ticket: 1, candy: 1, ring: 1, stand: 1, lucky: 1 }, /* 道具：每種先送 1 個 */
 });
 /* 讀回來的資料逐欄補齊，舊存檔或壞檔都不會讓遊戲掛掉 */
@@ -96,6 +97,24 @@ const Save = {
 
   /* ── 今日特餐 ── 同一天每個人拿到一樣的關卡和條件 */
   today() { const n = new Date(); return `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}-${String(n.getDate()).padStart(2, '0')}`; },
+  /* ── 簽到、每日任務 ── 過了 1-1 才有。把手機時間往前調太多再調回來，不會卡住 */
+  later(date) { const t = this.today(); if (!date || date < t) return true; const n = new Date(); n.setDate(n.getDate() + 2); return date > `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}-${String(n.getDate()).padStart(2, '0')}`; },
+  canSign() { return this.dailyOpen() && this.later(this.d.sign.date); },
+  give(r) { const d = this.d; if (typeof r === 'number') d.tokens += r; else d.bag[r] = Math.min(99, (d.bag[r] | 0) + 1); },
+  sign() { this.sync(true); /* 別的分頁可能領過了 */ if (!this.canSign()) return null; const s = this.d.sign, r = NM.SIGN[(s.n | 0) % 7]; r.forEach(x => this.give(x)); this.d.sign = { date: this.today(), n: (s.n | 0) + 1 }; this.put(); return r; },
+  quests() {
+    if (!this.dailyOpen()) return null; const q = this.d.quest, T = NM.TASKS; if (!this.later(q.date) && Array.isArray(q.ids) && q.ids.length === 3 && q.ids.every(x => Array.isArray(x) && T[x[0]] && x[1] > 0) && [q.n, q.got].every(a => Array.isArray(a) && a.length === 3)) return q;
+    const date = this.today(), r = new NM.RNG([...date].reduce((a, c) => Math.imul(a, 33) + c.charCodeAt(0) >>> 0, 11)); for (let i = 0; i < 5; i++) r.next();
+    const ids = [0, 1, 2].map(s => { const k = r.pick(Object.keys(T).filter(k => T[k].slot === s && (!T[k].need || this.d.all || this.d.stars[T[k].need]))); return [k, r.pick(T[k].n)]; }); return this.d.quest = { date, ids, n: [0, 0, 0], got: [0, 0, 0], gift: r.pick(NM.ITEM_ORDER) };
+  },
+  /* 做了一件事，看有沒有完成任務。完成就直接給獎勵，把要說的話放進 fin */
+  fin: [],
+  tick(k, n = 1) {
+    const q = this.quests(); if (!q) return; q.ids.forEach(([id, need], i) => {
+      if (id !== k || q.got[i]) return; const T = NM.TASKS[id]; q.n[i] = Math.min(need, T.max ? Math.max(q.n[i], n) : q.n[i] + n); if (q.n[i] < need) return this.soon();
+      q.got[i] = 1; this.give(T.pay); this.fin.push(`${T.t(need)}，代幣 +${T.pay}`); if (q.got.every(x => x)) { this.give(q.gift); this.fin.push(`今天的任務都做完了，送你${NM.ITEMS[q.gift].name}`); } this.soon();
+    });
+  },
   dailyPlan(date = this.today()) {
     const seed = [...date].reduce((a, c) => Math.imul(a, 31) + c.charCodeAt(0) >>> 0, 7), r = new NM.RNG(seed); for (let i = 0; i < 5; i++) r.next(); const stage = S[2 + r.int(9)] /* 1-3 到 4-2 */, pool = NM.DAILY_MODS.slice(), a = pool.splice(r.int(pool.length), 1)[0], b = r.pick(pool.filter(m => !(a.id === 'nohero' && m.id === 'fragile')));
     return { date, stage: stage.id, mods: [a, b], seed, reward: 60 + a.bonus + b.bonus };

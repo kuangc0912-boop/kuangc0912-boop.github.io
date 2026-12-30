@@ -542,7 +542,26 @@ PASS.sum = [0]; for (let i = 0; i < PASS.tiers.length; i++) PASS.sum.push(PASS.s
 /* how 裡的 {slow} 換成數字：hows 是 1、2、3 級各一句，how 就是 1 級的 */
 for (const k in STALLS) { const s = STALLS[k], raw = s.how; s.hows = [0, 1, 2].map(i => raw.replace(/\{(\w+)\}/g, (_, q) => { const v = s[q][i]; return v < 1 ? Math.round(v * 100) : v; })); s.how = s.hows[0]; }
 
-Object.assign(NM, { FLAVORS, REACTIONS, SECRETS, TOOLS, BAG, ITEMS, ITEM_ORDER, PROPS, FOG, RAIN, STALLS, STALL_ORDER, FOES, FOE_ORDER, HEROES, HERO_ORDER, CARDS, PERKS, SPICE,
+/* ───────── 簽到、每日任務 ─────────
+ * SIGN：七天一輪，漏一天不會重來。數字是代幣，文字是道具。
+ * TASKS：每天三個，每一格（slot）抽一個。n 是要做幾次，pay 是給幾枚代幣，need 是過了哪一關才會抽到，max 是只看最高紀錄 */
+const SIGN = [[30], ['lucky'], [50], ['candy'], [80], ['stand'], [150, 'ring']];
+const TASKS = {
+  fed: { slot: 0, n: [60, 80, 100], pay: 20, t: n => `餵飽 ${n} 隻妖怪` },
+  up: { slot: 1, n: [8], pay: 30, t: n => `升級攤位 ${n} 次` },
+  skill: { slot: 1, n: [4], pay: 30, t: n => `點英雄頭像 ${n} 次` },
+  crack: { slot: 1, n: [3], pay: 30, t: n => `用 ${n} 次鞭炮` },
+  claw: { slot: 1, n: [2], pay: 30, t: n => `玩 ${n} 次夾夾樂` },
+  react: { slot: 1, n: [15], pay: 30, t: n => `讓妖怪吃到兩種口味 ${n} 次` },
+  combo: { slot: 1, n: [8], pay: 30, max: 1, t: n => `連續餵飽 ${n} 隻` },
+  win: { slot: 2, n: [2], pay: 40, t: n => `過 ${n} 關` },
+  three: { slot: 2, n: [1], pay: 40, t: n => `拿 ${n} 次三星` },
+  daily: { slot: 2, n: [1], pay: 40, need: '1-3', t: () => '打完一場今日特餐' },
+  boss: { slot: 2, n: [1], pay: 40, need: '1-3', t: n => `餵飽 ${n} 隻頭目` },
+  night: { slot: 2, n: [8], pay: 40, need: '1-3', max: 1, t: n => `不夜城撐到第 ${n} 波` },
+};
+
+Object.assign(NM, { SIGN, TASKS, FLAVORS, REACTIONS, SECRETS, TOOLS, BAG, ITEMS, ITEM_ORDER, PROPS, FOG, RAIN, STALLS, STALL_ORDER, FOES, FOE_ORDER, HEROES, HERO_ORDER, CARDS, PERKS, SPICE,
   WORLDS, STAGES, ENDLESS, DAILY_MODS, SKINS, PATTERN, PASS, COLS: 8, ROWS: 10 });
 NM.stageById = id => id === 'endless' ? ENDLESS : STAGES.find(s => s.id === id);
 })(typeof window !== 'undefined' ? window : globalThis);
