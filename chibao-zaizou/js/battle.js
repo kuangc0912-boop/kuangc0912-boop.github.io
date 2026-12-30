@@ -35,7 +35,7 @@ class Battle {
   begin(mode, opts, saved) {
     this.mode = mode; const g = this.game = saved ? NM.Game.load(saved) : new NM.Game(opts); this.ui = {}; this.acc = 0; this.paused = false; this.over = false; this.hv = {}; this.slotKind = null; this.leaks = {}; this.revived = !!mode.revived; this.adRoll = false; this.banked = mode.banked | 0; this.foeQ = []; this.used = {}; this.boss = null; this.tut = null; this.newT = 0; this.cg = 0; this.clawWait = false; this.claw = null; this.look = this.peekKey = this.over1 = null; this.low = false; this.went = null; this.wayDirty = true; this.leadK = ''; this.pick = null; this.el.bag.hidden = !this.bagOn(); this.root.classList.toggle('hasbag', this.bagOn()); this.root.classList.toggle('hasboss', g.endless || g.stage.waves.some(w => NM.parseWave(w, g.stage.spawns).some(u => FOES[u.type].boss)));
     this.speed = Math.min(this.save.set.speed || 1, this.maxSpeed()); this.view.fx = this.app.fx(); this.view.skin = this.save.skin; this.view.labels.clear(); this.layout(); this.view.setGame(g); this.shelf(); this.slot(null); this.heroBtn(); NM.paintArt(this.root);
-    this.el.boss.hidden = this.el.newfoe.hidden = this.el.tip.hidden = true; this.finger(false); this.el.banner.innerHTML = ''; this.el.speed.textContent = this.speed + '×'; this.scene(); this.tutBegin(); if (g.offer) this.cards(); else if (g.forks.length && !this.save.tut.fork) this.app.forkInfo(this.forkN()); if (!saved) this.keep();
+    this.el.boss.hidden = this.el.newfoe.hidden = this.el.tip.hidden = true; this.finger(false); this.el.banner.innerHTML = ''; this.el.speed.textContent = this.speed + '×'; this.scene(); this.app.root.classList.toggle('first', mode.k === 'stage' && g.stage.id === '1-1' && !g.opts.was && !this.save.stars['1-1'] && !this.save.all); this.tutBegin(); if (g.offer) this.cards(); else if (g.forks.length && !this.save.tut.fork) this.app.forkInfo(this.forkN()); if (!saved) this.keep();
   }
   end() { this.bank(); this.game = null; this.snd.scene('menu', 0); }
   layout() {
@@ -67,7 +67,7 @@ class Battle {
       case 'wave': if (e.boss && this.speed > 1) { this.speed = 1; this.el.speed.textContent = '1×'; } this.banner(e.boss ? '頭目來了！' : g.wave === g.total ? '最後一波' : `第 ${e.n} 波`, e.boss ? this.bossLine(e.n) : '', e.boss); this.scene(); if (this.slotKind === 'claw') this.slot(null); break;
       case 'fed': if (e.boss && this.boss === e.f) { this.boss = g.foes.find(f => f.boss && !f.gone) || null; if (!this.boss) this.el.boss.hidden = true; else this.bossUp(this.boss); this.scene(); } if (g.combo && this.ui.sel) this.slotDirty = true; break;
       case 'clear': this.view.text(`這波過關！+${e.coin + e.interest} 元`, 4, 4.6, { size: .42, c: NM.Art.SUN, life: 1.5, pop: 1 }); this.scene(); this.bank(); if (g.phase !== 'won') this.keep(); break;
-      case 'react': { const id = e.sk || e.key; for (const k of [e.key, e.sk]) if (k && !d.found[k]) { d.found[k] = 1; NM.Save.soon(); if (k === id) this.app.toast(e.sk ? `隱藏菜單「${NM.SECRETS[e.sk].name}」：效果 1.7 倍！` : `${NM.REACTIONS[e.key].name}：${NM.REACTIONS[e.key].fx}！`, 1); } this.used.react = 1; break; }
+      case 'react': { const id = e.sk || e.key; for (const k of [e.key, e.sk]) if (k && !d.found[k]) { d.found[k] = 1; NM.Save.soon(); if (k === id && !this.app.root.classList.contains('first')) this.app.toast(e.sk ? `隱藏菜單「${NM.SECRETS[e.sk].name}」：效果 1.7 倍！` : `${NM.REACTIONS[e.key].name}：${NM.REACTIONS[e.key].fx}！`, 1); } this.used.react = 1; break; }
       case 'leak': this.leaks[e.f.type] = (this.leaks[e.f.type] | 0) + e.n; if (this.boss === e.f && !e.again) { this.boss = null; this.el.boss.hidden = true; } break;
       case 'build': case 'upgrade': case 'merge': case 'move': case 'sell': case 'card': if (this.ui.sel && this.ui.sel.sold || this.ui.sel && !g.stalls.includes(this.ui.sel)) this.slot(null); else if (this.slotKind === 'stall') this.slotDirty = true; this.hv.coins = null; if (g.phase === 'build') this.keep(); this.used[e.t] = 1; break;
       case 'ready': if (this.slotKind === 'stall') this.slotDirty = true; break;
@@ -197,7 +197,7 @@ class Battle {
     const g = this.game, q = this.ui.sel;
     if (b === 'pay') { const p = this.ui.prop, c = g.propCost(p); if (g.useProp(p)) return void this.slot(null); if (g.coins < c) return this.poor(c - g.coins, el); this.snd.play('no'); return void this.app.toast('妖怪出來以後才能用'); }
     if (b === 'close') { this.snd.play('back'); this.disarm(); this.slot(null); } else if (b === 'mode') { g.cycleMode(q); this.snd.play('tap'); el.textContent = '先餵' + MODE[q.mode]; } else if (b === 'sell') { g.sell(q); this.slot(null); }
-    else if (b === 'up' || b.startsWith('spec')) { const c = g.upCost(q); if (!g.upgrade(q, b === 'up' ? undefined : +b[4])) this.poor(c - g.coins, el); }
+    else if (b === 'up' || b.startsWith('spec')) { const c = g.upCost(q); if (!g.upgrade(q, b === 'up' ? undefined : +b[4])) this.poor(c - g.coins, el); else if (this.app.root.classList.contains('first')) { this.disarm(); this.slot(null); } /* 第一次玩：升完自動收起來，不然會蓋住「開始」 */ }
     else if (b === 'grab') { const c = g.clawCost(); if (this.clawWait) return; const r = g.claw(); if (!r) return this.poor(c - g.coins, el); this.clawWait = true; this.claw.start(r.type, r.lv); this.snd.play('claw'); el.disabled = true; } else if (b === 'dump') { g.sellHand(); this.snd.play('coin'); this.disarm(); this.slot(null); }
   }
   poor(n, el) { this.snd.play('no'); if (n > 0) this.app.toast(`還差 ${n} 元`); if (el) { el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake'); } }
@@ -309,7 +309,7 @@ class Battle {
 
   /* ───────── 教學：阿嬤的提示 ───────── */
   tutBegin() {
-    const L = TUT[this.mode.k === 'stage' ? this.game.stage.id : ''], done = this.save.tut; this.steps = L ? L.filter(s => !done[this.game.stage.id + s.id]) : []; if (this.game.wave > 1 || this.mode.replay) this.steps = this.steps.filter(s => s.late);
+    const L = TUT[this.mode.k === 'stage' ? this.game.stage.id : ''], done = this.save.tut; this.steps = L ? L.filter(s => !done[s.key || this.game.stage.id + s.id]) : []; if (this.game.wave > 1 || this.mode.replay) this.steps = this.steps.filter(s => s.late);
     this.step = null; if (this.game.forks.length) this.steps.push(...FORK.filter(s => !done[s.key])); this.steps.push(...FIRST.filter(s => !done[s.key]));
   }
   tutTick(dt) {
@@ -331,28 +331,30 @@ class Battle {
   bestPlot(type) { const g = this.game, R = STALLS[type].range[0]; let b = null, bs = -1; for (const p of g.plots) if (!p.stall) { let n = 0; for (const id in g.edges) { const e = g.edges[id]; for (let i = 0; i < e.n; i += 3) if (e.ys[i] > 0 && Math.hypot(e.xs[i] - p.x, e.ys[i] - p.y) <= R) n++; } if (n > bs) { bs = n; b = p; } } return b; }
 }
 /* 帶玩前兩步的字：還沒選攤位、選好了、正在拖，各講一句 */
-const put = (t, first) => b => b.ui.drag && b.ui.drag.on ? '移到<b>發亮的格子</b>上，再放開手指。' : b.ui.arm && b.ui.arm.k === 'build' ? '再點<b>發亮的格子</b>，擺下去。' : first;
+const put = (t, first) => b => b.ui.drag && b.ui.drag.on ? '拖到<b>發亮的格子</b>再放開。' : b.ui.arm && b.ui.arm.k === 'build' ? '點<b>發亮的格子</b>。' : first;
 const place = t => b => b.ui.arm && b.ui.arm.k === 'build' ? { plot: b.bestPlot(b.ui.arm.type) } : `[data-type=${t}]`;
 /* when = 何時出現；at = 手指指哪裡；done = 自動完成條件；ok = 有「好」按鈕 */
 const TUT = {
+  /* 字越少越好：一次只講一件事，能用手指指的就不寫。阿嬤、鞭炮、夾夾樂到後面兩關再教。key：沿用以前的記號，學過的人不會再看一次 */
   '1-1': [
-    { id: 'a', n: 1, text: put('boba', '先擺一台攤位。點一下<b>珍奶</b>。'), at: place('boba'), done: b => b.game.stalls.length > 0 || b.game.wave > 0 },
-    { id: 'b', n: 2, text: put('cutlet', '再擺一台。點一下<b>雞排</b>。'), at: place('cutlet'), done: b => b.game.stalls.length > 1 || b.game.wave > 0 },
-    { id: 'c', n: 3, text: '擺好了。按<b>開始</b>，妖怪就會出來。', at: () => '#bStart', done: b => b.game.wave > 0 },
-    { id: 'd', text: '頭上的<b>條滿了，就是吃飽了</b>，牠會付錢離開。沒餵飽的會偷走供品！', when: b => b.game.foes.some(f => f.y > 1.6), ok: 1, done: b => b.game.wave > 1 },
-    { id: 'e', text: b => b.slotKind === 'stall' ? '再按<b>升級</b>，威力會變大。' : '錢夠了。<b>點一下攤位</b>，可以升級。', when: b => b.game.paid > 0 && b.game.stalls.some(s => b.game.coins >= b.game.upCost(s)), at: b => b.slotKind === 'stall' ? '[data-b=up]' : b.game.stalls[0] && { x: b.game.stalls[0].x, y: b.game.stalls[0].y }, done: b => b.used.upgrade || b.game.wave > 3 },
-    { id: 'f', late: 1, text: '<b>點一下路</b>，阿嬤會走過去餵妖怪。她的頭像亮了就<b>點頭像</b>，身邊全部餵一大口。', when: b => b.game.wave > 1 && b.game.foes.length > 2, ok: 1, at: () => '#bHero', done: b => b.used.skill || (b.used.hmove && b.game.wave > 3) },
-    { id: 'g', late: 1, text: '妖怪太多了！點<b>鞭炮</b>，再點妖怪最多的地方。', when: b => b.game.wave > 3 && b.game.foes.length > 5 && b.game.spell.crack.cd <= 0, ok: 1, at: () => '#bCrack', done: b => b.used.crack },
+    { id: 'a', n: 1, text: put('boba', '點一下<b>珍奶</b>。'), at: place('boba'), done: b => b.game.stalls.length > 0 || b.game.wave > 0 },
+    { id: 'b', n: 2, text: put('cutlet', '再點<b>雞排</b>。'), at: place('cutlet'), done: b => b.game.stalls.length > 1 || b.game.wave > 0 },
+    { id: 'c', n: 3, text: '按<b>開始</b>，妖怪就來了。', at: () => '#bStart', done: b => b.game.wave > 0 },
+    { id: 'd', text: '<b>條滿了</b>就吃飽了，會付錢。<br>沒吃飽會<b>偷供品</b>！', when: b => b.game.foes.some(f => f.y > 1.6), ok: 1, done: b => b.game.wave > 1 || b.game.wave === 1 && b.game.phase === 'build' },
+    { id: 'h', text: '按<b>開始</b>，換下一波。', when: b => b.game.wave === 1 && b.game.phase === 'build', at: () => '#bStart', done: b => b.game.wave > 1 },
+    { id: 'e', text: b => b.slotKind === 'stall' ? '按<b>升級</b>。' : '錢夠了，<b>點攤位</b>來升級。', when: b => b.game.paid > 0 && b.game.stalls.some(s => b.game.coins >= b.game.upCost(s)), at: b => b.slotKind === 'stall' ? '[data-b=up]' : b.game.stalls[0] && { x: b.game.stalls[0].x, y: b.game.stalls[0].y }, done: b => b.used.upgrade || b.game.wave > 3 },
   ],
   '1-2': [
-    { id: 'a', text: '新攤位<b>剉冰</b>：一次餵一小群，還會讓牠們走慢。', ok: 1, done: b => b.game.wave > 0 },
-    { id: 'b', late: 1, text: '妖怪頭上的圖，是牠<b>愛吃的口味</b>。用一樣口味的攤位餵，威力多一半。燈猴愛吃甜的。', when: b => b.game.wave > 2, ok: 1 },
-    { id: 'c', late: 1, text: '<b>夾夾樂</b>：花錢隨機拿一台攤位，有機會直接拿到 3 級的。', when: b => b.game.wave > 3 && b.game.phase === 'build' && b.game.coins >= 80, ok: 1, at: () => '[data-type=claw]', done: b => !!b.game.hand },
+    { id: 'a', text: '新攤位<b>剉冰</b>，會讓妖怪走慢。', ok: 1, done: b => b.game.wave > 0 },
+    { id: 'f', key: '1-1f', late: 1, text: '<b>點一下路</b>，阿嬤會走過去餵。<br>頭像亮了就<b>點頭像</b>，餵一大口。', when: b => b.game.wave > 0 && b.game.foes.length > 2, ok: 1, at: () => '#bHero', done: b => b.used.skill || (b.used.hmove && b.game.wave > 3) },
+    { id: 'b', late: 1, text: '頭上的圖是牠<b>愛吃的口味</b>。<br>口味對了，威力多一半。', when: b => b.game.wave > 2, ok: 1 },
+    { id: 'g', key: '1-1g', late: 1, text: '妖怪太多了！點<b>鞭炮</b>，再點牠們。', when: b => b.game.wave > 3 && b.game.foes.length > 5 && b.game.spell.crack.cd <= 0, ok: 1, at: () => '#bCrack', done: b => b.used.crack },
   ],
   '1-3': [
-    { id: 'a', text: '同一隻妖怪吃到<b>兩種口味</b>，會多一個效果。例如甜加鹹，會多吃一大口。', ok: 1, done: b => b.game.wave > 1 },
-    { id: 'b', late: 1, text: '按住攤位可以<b>搬到別格</b>。把兩台一模一樣的疊在一起，會合併升一級。', when: b => b.game.phase === 'build' && b.game.wave > 1, ok: 1, done: b => b.used.move || b.used.merge },
-    { id: 'c', late: 1, text: '頭目<b>大肚鬼王</b>快來了！牠愛吃鹹的，多擺幾台雞排。', when: b => b.game.wave > 6 && b.game.phase === 'build', ok: 1, done: b => b.game.wave > 8 },
+    { id: 'a', text: '吃到<b>兩種口味</b>，會多一個效果。', ok: 1, done: b => b.game.wave > 1 },
+    { id: 'd', key: '1-2c', late: 1, text: '<b>夾夾樂</b>：花錢隨機拿一台攤位。', when: b => b.game.wave > 1 && b.game.phase === 'build' && b.game.coins >= b.game.clawCost(), ok: 1, at: () => '[data-type=claw]', done: b => !!b.game.hand || b.game.wave > 5 },
+    { id: 'b', late: 1, text: '按住攤位可以<b>搬到別格</b>。<br>兩台一樣的疊起來，會升一級。', when: b => b.game.phase === 'build' && b.game.wave > 2, ok: 1, done: b => b.used.move || b.used.merge },
+    { id: 'c', late: 1, text: '頭目快來了！牠愛吃<b>鹹的</b>，多擺雞排。', when: b => b.game.wave > 6 && b.game.phase === 'build', ok: 1, done: b => b.game.wave > 8 },
   ],
   '7-1': [
     { id: 'a', text: '新攤位<b>溫泉蛋</b>：把蛋放在路上，妖怪踩到就會吃掉。還沒開始就會先放好。', ok: 1, done: b => b.game.wave > 0 },

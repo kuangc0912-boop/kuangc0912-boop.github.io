@@ -108,7 +108,7 @@ const strHash = t => { let h = 2166136261; for (let i = 0; i < t.length; i++) h 
 class Game {
   constructor(o) {
     this.opts = o;
-    this.stage = typeof o.stage === 'string' ? NM.stageById(o.stage) : o.stage;
+    this.stage = typeof o.stage === 'string' ? NM.stageById(o.stage) : o.stage; if (o.was && this.stage.was) this.stage = { ...this.stage, ...this.stage.was };
     this.endless = !!this.stage.endless;
     this.diff = SPICE[o.diff ?? 1];
     this.daily = o.daily || [];
@@ -894,13 +894,13 @@ class Game {
   save(any) {
     if (!any && (!this.clear || this.phase === 'won' || this.phase === 'lost')) return null;
     const h = this.hero;
-    return { v: 1, o: { stage: this.stage.id, diff: this.diff.id, loadout: this.loadout, hero: this.opts.hero, perks: this.opts.perks, seed: this.opts.seed, daily: this.daily.map(d => d.id) },
+    return { v: 1, nw: this.total, o: { stage: this.stage.id, diff: this.diff.id, loadout: this.loadout, hero: this.opts.hero, perks: this.opts.perks, seed: this.opts.seed, daily: this.daily.map(d => d.id) },
       rs: this.rng.s, coins: this.coins, lives: this.lives, maxLives: this.maxLives, wave: this.wave, paid: this.paid, cards: this.cards, cardDue: this.cardDue, offer: this.offer, rerolls: this.rerolls, clawN: this.clawN, hand: this.hand, stampN: this.stampN, stats: this.stats, time: this.time, mod: this.mod,
       used: this.used, ring: this.rings.map(r => [r.id, r.i]), plus: this.extraPlots, props: this.props.map(p => [p.k === 'chef' && p.on ? 1 : 0, Math.round(p.cd), p.times]),
       cd: [this.spell.crack.cd, this.spell.extra.cd], stalls: this.stalls.map(s => ({ t: s.type, lv: s.lv, sp: s.spec, c: s.plot.c, r: s.plot.r, i: s.invest, m: s.mode, f: s.fed, d: Math.round(s.dealt), fs: s.freeSpec, ...(s.type === 'egg' ? { e: this.eggsOf(s) } : {}) })), h: h && { x: h.x, y: h.y, lv: h.lv, xp: h.xp, sk: h.skill, d: h.dealt } };
   }
   static load(d) {
-    const g = new Game({ ...d.o, daily: (d.o.daily || []).map(id => NM.DAILY_MODS.find(m => m.id === id)).filter(Boolean) });
+    const st = NM.stageById(d.o.stage), g = new Game({ ...d.o, was: !!st.was && d.nw !== st.waves.length, daily: (d.o.daily || []).map(id => NM.DAILY_MODS.find(m => m.id === id)).filter(Boolean) });
     Object.assign(g, { coins: d.coins, lives: d.lives, maxLives: d.maxLives, wave: d.wave, paid: d.paid, cards: d.cards, cardDue: d.cardDue, offer: d.offer, rerolls: d.rerolls, clawN: d.clawN, hand: d.hand, stampN: d.stampN, stats: d.stats, time: d.time, mod: { ...BASE_MODS, ...d.mod } });
     g.rng.s = d.rs; g.spell.crack.cd = d.cd[0]; g.spell.extra.cd = d.cd[1]; g.idle = 99;
     if (d.used) g.used = d.used; for (const [id, i] of d.ring || []) g.putRing(id, i); for (const [c, r] of d.plus || []) if (!g.plotAt[c + ',' + r]) g.addPlot(c, r);

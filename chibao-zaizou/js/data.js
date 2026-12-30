@@ -331,10 +331,11 @@ const WORLDS = [
  * hp 是調整後的數字；有 day 的關卡，今日特餐維持原本的食量（5-x、6-x 沒有 day，今日特餐抽到也會跟著變難）。
  * boss 是頭目食量另外乘的倍數。1-x、2-1、4-1、4-3、7-x 不動。 */
 const STAGES = [
-  { id: '1-1', world: 0, name: '開張大吉', coins: 170, hp: 1.3, hot: 1.1, slope: 0.68, day: [1.3, 0.68], nocards: true, unlock: ['boba', 'cutlet'], hint: '先擺攤位，再按開始',
+  { id: '1-1', world: 0, name: '開張大吉', coins: 180, hp: 1, hot: 1.9, slope: 0.4, nocards: true, unlock: ['boba', 'cutlet'], hint: '先擺攤位，再按開始',
     map: ['T.#..hh.', '.o#o...T', '..####o.', '.T.oo#..', 'T.o.o#o.', '.o####..', '..#oo..T', '.o#.oo..', 'T.####..', '......T.'],
     edges: { a: { p: [[2, -1], [2, 2], [5, 2], [5, 5], [2, 5], [2, 8], [5, 8]] } }, spawns: ['a'],
-    waves: ['gho5', 'gho9', 'mky6 gho5', 'gho9 &mky6', 'fat1 &gho9', 'gho12/.45 &mky9 fat2'] },
+    waves: ['gho4', 'gho7', 'mky5 &gho5', 'gho9 &mky5 fat1'],
+    was: { hp: 1.3, hot: 1.1, slope: 0.68, waves: ['gho5', 'gho9', 'mky6 gho5', 'gho9 &mky6', 'fat1 &gho9', 'gho12/.45 &mky9 fat2'] } /* 改短之前的樣子：舊版打到一半的人，照舊的打完 */ },
 
   { id: '1-2', world: 0, name: '人擠人', coins: 180, hp: 1.12, slope: 0.79, day: [1.12, 0.79], unlock: ['ice'], hint: '紙紮人一次來很多，用雞排和剉冰一次餵一群',
     map: ['T.hh.#..', '.oo.o#o.', '.#####..', '.#oooo.T', '.#.o....', '.######.', 'T..oo.#o', '.oo.o.#.', '.######.', '.#o.T...'],
