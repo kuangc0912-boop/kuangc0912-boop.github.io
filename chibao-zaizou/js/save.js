@@ -4,17 +4,21 @@
  */
 (function (root) {
 'use strict';
-const NM = root.NM, KEY = 'chibao.save.v1', S = NM.STAGES;
+const NM = root.NM, KEY = 'chibao.save.v1', S = NM.STAGES, OLD = S.filter(s => !s.add); /* add：後來才插進第 1、2 站的關卡 */
 const fresh = () => ({
   v: 1, stars: {}, hot: {}, tokens: 0, fed: 0, seen: {}, found: {}, perks: {}, skins: ['classic'], skin: 'classic', pro: false, got: { free: 0, pro: 0 },
   best: 0, daily: { date: '', done: false, best: 0 }, loadout: [], hero: 'ama', diff: 1, set: { music: .5, sfx: .8, mute: false, fx: true, auto: false, speed: 1 }, tut: {}, known: {}, run: null, all: false, wins: 0, t: 0, epoch: 0,
   sign: { date: '', n: 0 }, quest: { date: '', ids: [], n: [0, 0, 0], got: [0, 0, 0], gift: '' }, /* 簽到、今天的三個任務 */
+  keep: {}, /* 插入新關卡之前就開放的關卡，不會被鎖回去 */
   bag: { ticket: 1, candy: 1, ring: 1, stand: 1, lucky: 1 }, /* 道具：每種先送 1 個 */
 });
 /* 讀回來的資料逐欄補齊，舊存檔或壞檔都不會讓遊戲掛掉 */
 function clean(d) {
   const o = fresh(); if (!d || typeof d !== 'object') return o;
   for (const k in o) { const a = o[k], b = d[k]; if (b === undefined || b === null) continue; if (Array.isArray(a)) { if (Array.isArray(b)) o[k] = b; } else if (a && typeof a === 'object') { if (typeof b === 'object') o[k] = { ...a, ...b }; } else if (a === null || typeof a === typeof b) o[k] = b; }
+  /* 舊存檔：已經走到第 2、3 站的人，那一關照樣開著；打到一半的那局記的是「第幾個」，照關卡編號重新對 */
+  if (!d.keep) for (const [a, b] of [['1-3', '2-1'], ['2-3', '3-1']]) if (o.stars[a]) o.keep[b] = 1;
+  const m = o.run && o.run.mode, at = m && m.k === 'stage' && o.run.g && o.run.g.o ? S.findIndex(s => s.id === o.run.g.o.stage) : -1; if (at >= 0 && at !== m.i) o.run = { ...o.run, mode: { ...m, i: at } };
   o.skins = o.skins.filter(s => NM.SKINS[s]); if (!o.skins.includes('classic')) o.skins.unshift('classic'); if (!o.skins.includes(o.skin)) o.skin = 'classic'; o.loadout = o.loadout.filter(t => NM.STALLS[t]); if (!NM.HEROES[o.hero]) o.hero = 'ama'; if (![0, 1, 2].includes(o.diff)) o.diff = 1; for (const k in o.bag) if (NM.ITEMS[k]) o.bag[k] = Math.max(0, Math.min(99, o.bag[k] | 0)); else delete o.bag[k]; return o;
 }
 const Save = {
@@ -48,7 +52,7 @@ const Save = {
   /* 兩份合成一份：以 a 為主，星星和發現過的東西兩邊都留。中間按過「清空進度」就不合 */
   join(a, b) {
     const o = clean(a), p = clean(b); if (o.epoch !== p.epoch) return o;
-    for (const k of ['stars', 'hot', 'seen', 'found', 'known', 'tut']) for (const i in p[k]) if (!(o[k][i] >= p[k][i])) o[k][i] = p[k][i];
+    for (const k of ['stars', 'hot', 'seen', 'found', 'known', 'tut', 'keep']) for (const i in p[k]) if (!(o[k][i] >= p[k][i])) o[k][i] = p[k][i];
     o.best = Math.max(o.best, p.best); o.wins = Math.max(o.wins, p.wins); o.skins = [...new Set([...o.skins, ...p.skins])]; return o;
   },
   /* 帳號的進度抵達時玩家正在打：先收在 far，也先不寫回帳號（免得蓋掉它），離開戰鬥再合。own：音量和正在打的那局用這台的 */
@@ -74,8 +78,10 @@ const Save = {
   stars() { let n = 0; for (const s of S) n += (this.d.stars[s.id] | 0) + (this.d.hot[s.id] ? 1 : 0); return n; },
   spent() { let n = 0; for (const p of NM.PERKS) for (let i = 0; i < (this.d.perks[p.id] | 0); i++) n += p.cost[i]; return n; },
   free() { return this.stars() - this.spent(); },
-  open(i) { return this.d.all || i === 0 || !!this.d.stars[S[i - 1].id]; },
+  open(i) { const d = this.d, id = S[i].id; return d.all || i === 0 || !!(d.stars[S[i - 1].id] || d.stars[id] || d.keep[id]); },
   reach() { let k = 0; for (let i = 0; i < S.length; i++) if (this.open(i)) k = i; return k; },
+  /* 接下來該玩哪一關：走到最遠的那關；那關過了，就回頭找還沒過的。全部過完是 -1 */
+  next() { const k = this.reach(); return !this.d.all && !this.d.stars[S[k].id] ? k : S.findIndex((s, i) => this.open(i) && !this.d.stars[s.id]); },
   stalls() { const u = []; for (let i = 0; i <= this.reach(); i++) u.push(...S[i].unlock); return u; },
   hero(id) { return this.d.all || this.stars() >= NM.HEROES[id].unlock; },
   endless() { return this.d.all || !!this.d.stars['1-3']; },
@@ -116,7 +122,7 @@ const Save = {
     });
   },
   dailyPlan(date = this.today()) {
-    const seed = [...date].reduce((a, c) => Math.imul(a, 31) + c.charCodeAt(0) >>> 0, 7), r = new NM.RNG(seed); for (let i = 0; i < 5; i++) r.next(); const stage = S[2 + r.int(9)] /* 1-3 到 4-2 */, pool = NM.DAILY_MODS.slice(), a = pool.splice(r.int(pool.length), 1)[0], b = r.pick(pool.filter(m => !(a.id === 'nohero' && m.id === 'fragile')));
+    const seed = [...date].reduce((a, c) => Math.imul(a, 31) + c.charCodeAt(0) >>> 0, 7), r = new NM.RNG(seed); for (let i = 0; i < 5; i++) r.next(); const stage = OLD[2 + r.int(9)] /* 1-3 到 4-2，不含後來插進去的 */, pool = NM.DAILY_MODS.slice(), a = pool.splice(r.int(pool.length), 1)[0], b = r.pick(pool.filter(m => !(a.id === 'nohero' && m.id === 'fragile')));
     return { date, stage: stage.id, mods: [a, b], seed, reward: 60 + a.bonus + b.bonus };
   },
 };

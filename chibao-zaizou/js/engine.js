@@ -478,7 +478,7 @@ class Game {
 
   feed(f, o, loved) {
     f.gone = true; f.fed = true;
-    const s = o.s; let c = f.def.coin;
+    const s = o.s; let c = this.stage.nopay ? 0 : f.def.coin; /* nopay：這關妖怪不付錢 */
     if (c) {
       let k = 1; if (loved) k += .25; if (s) { k += s.st.tip; if (s.type === 'sausage' && s.spec === 1) c += 2; }
       c = c * k; const w = Math.floor(c) + (this.rng.chance(c % 1) ? 1 : 0); c = w; this.gain(c);

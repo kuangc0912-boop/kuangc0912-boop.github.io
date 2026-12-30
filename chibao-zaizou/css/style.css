@@ -541,3 +541,6 @@ input[type=range] { width: min(52%, 260px); height: 44px; margin: 0; accent-colo
 .tasks .item { padding: 6px 11px; } .tasks .tx b { font-size: 16px; } .tasks .meter { margin-top: 3px; }
 .tasks .done .tx { opacity: .55; }
 .pay { display: inline-flex; align-items: center; gap: 3px; font-size: 17px; font-weight: 700; }
+.node.new { z-index: 1; }
+.node.new .c { background: var(--sun); color: var(--ink); }
+.node.new .tag { position: absolute; top: -8px; right: 6px; background: var(--red); color: #fff; }

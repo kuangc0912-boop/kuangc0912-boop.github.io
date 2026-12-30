@@ -371,6 +371,7 @@ const FORK = [
 /* 新東西第一次出現時教一次，不管在哪一關 */
 const mate = (k, text, when) => ({ key: 'p_' + k, any: 1, ok: 1, text, when: b => b.game.wave > 0 && b.game.props.some(p => p.k === k && !p.on) && when(b.game), at: b => { const p = b.game.props.find(q => q.k === k); return { x: p.x, y: p.y }; }, done: b => b.used.prop || b.ui.prop && b.ui.prop.k === k });
 const FIRST = [
+  { key: 'nopay', any: 1, ok: 1, text: '這關妖怪<b>不付錢</b>。錢一開始就給你了，省著用。', when: b => b.game.stage.nopay && b.game.phase === 'build', done: b => b.game.wave > 1 },
   { key: 'fog1', any: 1, ok: 1, text: '起霧了，攤位的<b>範圍變小</b>。攤位要擺近一點。溫泉蛋不怕霧。', when: b => b.game.stage.fog && b.game.phase === 'build' && b.game.stalls.length > 0 },
   { key: 'tilt', any: 1, ok: 1, text: '攤位歪掉了，沒辦法餵妖怪。<b>點一下</b>就扶正。', when: b => b.game.stalls.some(s => s.tilt > 1), at: b => { const s = b.game.stalls.find(q => q.tilt > 0); return s && { x: s.x, y: s.y }; }, done: b => b.used.fix },
   { key: 'boss1', any: 1, ok: 1, text: '頭目有兩條。<b>飽</b>滿了，牠就會離開。<b>嗝</b>滿了，牠會停住 3 秒多。讓牠變慢或打暈牠，嗝就會增加。', when: b => b.boss && b.boss.age > 3 && b.boss.hic > 0, at: () => '#bossbar' },
