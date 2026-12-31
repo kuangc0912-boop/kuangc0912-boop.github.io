@@ -41,7 +41,15 @@ class Battle {
   layout() {
     const a = this.app.root, W = a.clientWidth, H = a.clientHeight, r = this.el.hole.getBoundingClientRect(), o = a.getBoundingClientRect(); if (!r.width) return;
     /* 最上面一排有攤位格的地圖，上緣多留半格，屋頂上的招牌食物才不會被棚子或頭目條蓋住 */
-    const k = this.game && this.game.plots.some(p => p.r === 0) ? .45 * Math.min(r.width / 8, r.height / 10.45) : 0; this.view.layout(W, H, { x: r.left - o.left, y: r.top - o.top + k, w: r.width, h: r.height - k });
+    const g = this.game, phone = W <= 600 && H >= W;
+    /* 只收掉純背景，保留路、攤位、加開攤位、機關與溫泉。 */
+    const trim = c => {
+      if (!phone || !g || g.stage.track || g.props.some(p => p.c === c) || g.pools.some(p => p.c === c)) return 0;
+      return g.stage.map.some((line, i) => '#o='.includes(line[c]) || g.plotAt[c + ',' + i] || g.freeTile(c, i)) ? 0 : .72;
+    };
+    const trimLeft = trim(0), trimRight = trim(7);
+    const k = g && g.plots.some(p => p.r === 0) ? .45 * Math.min(r.width / (8 - trimLeft - trimRight), r.height / 10.45) : 0;
+    this.view.layout(W, H, { x: r.left - o.left, y: r.top - o.top + k, w: r.width, h: r.height - k, trimLeft, trimRight });
   }
   scene() { const g = this.game; this.snd.scene(this.boss ? 'boss' : g.phase === 'wave' ? 'wave' : 'build', [0, 2, -3, -5, 3, -2, 5, -1][g.stage.world]); }
   /* 餵飽數計入通行證 */
@@ -138,7 +146,7 @@ class Battle {
       this.peekKey = key; for (const c of this.cardEls) c.classList.toggle('look', !a && c.dataset.type === this.look); const box = fly ? E.fly : E.peek, other = fly ? E.peek : E.fly; other.hidden = true; box.hidden = !q; if (q) { box.innerHTML = this.intro(q); NM.paintArt(box); } E.ctrl.hidden = !wide && (this.slotKind === 'stall' || this.slotKind === 'prop' || !!q && !fly);
     } else E.ctrl.hidden = !wide && (this.slotKind === 'stall' || this.slotKind === 'prop' || !!q && !fly);
     if (!wide && E.counter.offsetHeight !== this.cg) this.root.style.setProperty('--cg', (this.cg = E.counter.offsetHeight) + 'px');
-    if (fly) { const y = d ? d.y : p.y, S = this.view.S, top = E.fly.offsetTop, h = E.fly.offsetHeight; if (!this.low && y - S * 1.5 < top + h) this.low = true; else if (this.low && y > this.app.root.clientHeight * .52) this.low = false; E.fly.classList.toggle('low', this.low); } else this.low = false;
+    if (fly) { const y = d ? d.y : p.y, S = this.view.row, top = E.fly.offsetTop, h = E.fly.offsetHeight; if (!this.low && y - S * 1.5 < top + h) this.low = true; else if (this.low && y > this.app.root.clientHeight * .52) this.low = false; E.fly.classList.toggle('low', this.low); } else this.low = false;
   }
   intro(q) {
     const g = this.game, x = `<button class="ib" data-b="bagx" aria-label="${q.on ? '取消' : '收起道具'}">${X}<small>${q.on ? '取消' : '收起'}</small></button>`;
@@ -238,13 +246,15 @@ class Battle {
   propAt(x, y) { const g = this.game; return g.props.find(p => Math.floor(x) === p.c && (Math.floor(y) === p.r || Math.floor(y) === p.r - 1 && y - p.r + 1 > .45 && !g.plotAt[p.c + ',' + (p.r - 1)])) || null; }
   hit(p) {
     const g = this.game, q = this.view.tile(p.x, p.y), c = Math.floor(q.x), r = Math.floor(q.y), at = (a, b) => g.plotAt[a + ',' + b]; let plot = at(c, r); const road = (g.stage.map[r] || '')[c] === '#';
-    if ((!plot || !plot.stall) && at(c, r + 1) && at(c, r + 1).stall && q.y - r > .42) plot = at(c, r + 1); if (!plot && !road) { let b = this.view.phone ? .91 : .74; for (const k of g.plots) { const d = Math.hypot(k.x - q.x, k.y - q.y); if (d < b) { b = d; plot = k; } } }
+    /* 上下相鄰時，手上正拿著攤位就優先選空格，不讓下方棚頂搶走點擊。 */
+    const placing = this.view.phone && this.ui.arm && ['build', 'hand'].includes(this.ui.arm.k);
+    if ((!plot || !plot.stall && !placing) && at(c, r + 1) && at(c, r + 1).stall && q.y - r > .42) plot = at(c, r + 1); if (!plot && !road) { let b = this.view.phone ? .91 : .74; for (const k of g.plots) { const d = Math.hypot(k.x - q.x, k.y - q.y); if (d < b) { b = d; plot = k; } } }
     let foe = null, b = .5; if (!plot) for (const f of g.foes) { const d = Math.hypot(f.x - q.x, f.y - .1 - q.y) - f.r; if (!f.hid && d < b) { b = d; foe = f; } } const prop = this.propAt(q.x, q.y); if (prop) plot = foe = null; return { x: q.x, y: q.y, plot, stall: plot && plot.stall, road, foe, prop };
   }
   snap(x, y, touch = false) { const q = this.view.tile(x, y); let b = touch ? .96 : .78, p = null; for (const k of this.game.plots) { const d = Math.hypot(k.x - q.x, k.y - q.y); if (d < b) { b = d; p = k; } } return p; }
-  dragTo(d, p, touch) { const S = this.view.S, aim = d.k === 'spell' || d.k === 'item', off = aim ? (touch ? S * .7 : 0) : touch ? S * .8 : S * .1; d.on = true; d.x = p.x; d.y = p.y - off; d.touch = touch; d.plot = aim ? null : this.snap(d.x, d.y, touch); }
+  dragTo(d, p, touch) { const S = this.view.row, aim = d.k === 'spell' || d.k === 'item', off = aim ? (touch ? S * .7 : 0) : touch ? S * .8 : S * .1; d.on = true; d.x = p.x; d.y = p.y - off; d.touch = touch; d.plot = aim ? null : this.snap(d.x, d.y, touch); }
   drop(d, cancel) {
-    const g = this.game; this.ui.drag = null; if (cancel) return; const over = d.y > this.view.oy - 10 && d.y < this.view.oy + this.view.S * 10 + 14;
+    const g = this.game; this.ui.drag = null; if (cancel) return; const over = d.y > this.view.oy - 10 && d.y < this.view.py(10) + 14;
     if (d.k === 'spell') { if (!over) return; const q = this.view.tile(d.x, d.y); if (d.id === 'crack') g.castCrack(q.x, q.y); else { const s = this.snap(d.x, d.y, d.touch); if (s && s.stall) g.castExtra(s.stall); else this.snd.play('back'); } return; }
     if (d.k === 'item') { if (over) { const q = this.view.tile(d.x, d.y); this.useItem(d.id, q.x, q.y); } return; }
     if (!d.plot) { this.snd.play('back'); return; } const { c, r } = d.plot;

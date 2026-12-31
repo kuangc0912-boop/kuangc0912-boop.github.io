@@ -546,7 +546,7 @@ input[type=range] { width: min(52%, 260px); height: 44px; margin: 0; accent-colo
 .node.new .tag { position: absolute; top: -8px; right: 6px; background: var(--red); color: #fff; }
 /* 手機直向：放大操作元件，保留整條路與地圖觸控座標。 */
 @media (max-width: 600px) and (orientation: portrait) {
-  :root { --tool-h: 62px; --card-h: 112px; --ch: calc(var(--tool-h) + var(--card-h) + 29px); }
+  :root { --tool-h: 52px; --card-h: 98px; --ch: calc(var(--tool-h) + var(--card-h) + 29px); }
   .btn { min-height: 56px; font-size: 21px; padding-inline: 12px; }
   .btn.sm { min-height: 50px; font-size: 18px; padding-inline: 9px; }
   .btn.big { min-height: 72px; font-size: 29px; }
@@ -579,23 +579,23 @@ input[type=range] { width: min(52%, 260px); height: 44px; margin: 0; accent-colo
   .pill.wave b { font-size: 21px; }
   .counter { padding: 14px 6px calc(8px + var(--sb)); }
   .ctrl, .hasbag .ctrl { gap: 5px; height: var(--tool-h); margin-bottom: 7px; }
-  .ctrl .tool, .hasbag .ctrl .tool { width: clamp(47px,14.5vw,63px); height: var(--tool-h); }
-  .tool .tl { font-size: 15px; line-height: 18px; }
-  .tool > .ar { width: 44px !important; height: 44px !important; margin-top: -14px; }
-  .start .t, .hasbag .start .t { font-size: 20px; }
-  .hasbag .start .s { font-size: 14px; }
+  .ctrl .tool, .hasbag .ctrl .tool { width: clamp(44px,13vw,54px); height: var(--tool-h); }
+  .tool .tl { font-size: 13px; line-height: 16px; }
+  .tool > .ar { width: 36px !important; height: 36px !important; margin-top: -13px; }
+  .start .t, .hasbag .start .t { font-size: 17px; }
+  .hasbag .start .s { font-size: 12px; }
   .hasbag .start .nx { gap: 1px; }
   .hasbag .start .nx span { min-width: 0; }
   .shelf, .items { gap: 4px; }
   .card { height: var(--card-h); }
-  .card .pic { height: calc(var(--card-h) - 66px); }
-  .card .pic > .ar:first-child { width: 46px !important; height: 46px !important; }
-  .card .nm { font-size: 17px; line-height: 20px; }
-  .card .ro { font-size: 15px; line-height: 18px; padding-inline: 3px; }
-  .card .pr { font-size: 18px; height: 23px; }
+  .card .pic { height: calc(var(--card-h) - 60px); }
+  .card .pic > .ar:first-child { width: 38px !important; height: 38px !important; }
+  .card .nm { font-size: 15px; line-height: 18px; }
+  .card .ro { font-size: 13px; line-height: 16px; padding-inline: 3px; }
+  .card .pr { font-size: 16px; height: 21px; }
   .few .card { grid-template: "p n r" 27px "p h h" 1fr "m m m" 23px / 46px auto 1fr; }
-  .few .card .hw { font-size: 15px; line-height: 1.28; }
-  .few .card .nm { font-size: 19px; margin-right: 2px; }
+  .few .card .hw { font-size: 13px; line-height: 1.28; }
+  .few .card .nm { font-size: 17px; margin-right: 2px; }
   .few .card .ro { font-size: 13px; }
   /* 五、六種攤位改兩排，夾夾樂在最右側。保留原本 DOM 順序及拖曳事件。 */
   .shelf.many { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); grid-template-rows: repeat(2,minmax(0,1fr)); height: var(--card-h); gap: 5px; }
@@ -622,16 +622,21 @@ input[type=range] { width: min(52%, 260px); height: 44px; margin: 0; accent-colo
   .guest > .ar:first-child { width: 57px !important; height: 57px !important; }
   .newfoe b { font-size: 18px; }
   .newfoe small { font-size: 15px; }
+  /* 選卡不蓋住最底排。更多資料仍能在說明列內捲動查看。 */
+  .counter:has(.shelf .card.on) .peek:not(:has(.at)) { max-height: var(--tool-h); overflow-y: auto; overscroll-behavior: contain; }
+  .counter:has(.shelf .card.on) .peek:not(:has(.at)) .pk { padding-block: 1px; align-items: flex-start; }
+  .counter:has(.shelf .card.on) .peek:not(:has(.at)) .pk > .ar { display: none; }
+  .counter:has(.shelf .card.on) .peek:not(:has(.at)) .pk .ib { height: 44px; min-height: 44px; }
   .page, .veil { scroll-padding-block: 16px; }
   .page button, .veil button, .dock button { touch-action: manipulation; }
 }
 @media (max-width: 600px) and (orientation: portrait) and (min-height: 750px) {
-  :root { --tool-h: 66px; --card-h: 128px; }
+  :root { --tool-h: 54px; --card-h: 104px; }
   .shelf.many .card:not(:nth-child(7)) { grid-template-rows: 1fr 22px; }
   .shelf.many .card .ro { line-height: 22px; }
 }
 @media (max-width: 600px) and (orientation: portrait) and (max-height: 620px) {
-  :root { --tool-h: 52px; --card-h: 99px; }
+  :root { --tool-h: 48px; --card-h: 95px; }
   .btn.big { min-height: 58px; font-size: 25px; }
   .dock button { min-height: 62px; }
   .home-panel .in { gap: 7px; }
