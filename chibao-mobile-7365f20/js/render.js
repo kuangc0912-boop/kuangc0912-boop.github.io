@@ -393,7 +393,27 @@ class View {
   /* ───────── 路線指引 ─────────
    * 亮的路：接下來的妖怪會走。暗的路：沒人走。岔路口貼著妖怪的頭像，誰走哪邊一眼就懂。
    * 拖著攤位找位置時也會一起重算，所以看得到妖怪被香味引過來。 */
+  /* 同一路徑會經過兩次的十字路口，兩個方向的箭頭在正中央淡出。 */
+  crossFade(o) {
+    for (const p of this.crossings) {
+      const d = Math.max(Math.abs(o.x - p.x), Math.abs(o.y - p.y));
+      if (d < .55) return clamp((d - .31) / .24, 0, 1);
+    }
+    return 1;
+  }
   makeLanes() {
+    this.crossings = [];
+    for (const { p } of Object.values(this.game.stage.edges)) {
+      const seen = new Set();
+      for (let i = 1; i < p.length; i++) {
+        const [x, y] = p[i - 1], dx = p[i][0] - x, dy = p[i][1] - y;
+        for (let k = 0; k < Math.max(Math.abs(dx), Math.abs(dy)); k++) {
+          const c = x + Math.sign(dx) * k, r = y + Math.sign(dy) * k, key = c + ',' + r;
+          if (seen.has(key)) this.crossings.push({ x: c + .5, y: r + .5 });
+          seen.add(key);
+        }
+      }
+    }
     const G = this.game, D = {}; this.lane = {}; this.dist = D; this.joins = {}; for (const id in G.edges) for (const n of G.edges[id].next) this.joins[n.id] = (this.joins[n.id] || 0) + 1; const walk = (e, d) => { if (D[e.id] !== undefined) return; D[e.id] = d; for (const n of e.next) walk(n, d + e.len); }; for (const e of G.spawns) walk(e, 0);
     for (const id in G.edges) { const e = G.edges[id], p = this.lane[id] = new Path2D(), pad = Math.round(.44 / (e.len / (e.n - 1))), i0 = G.spawns.includes(e) ? 0 : pad, i1 = e.next.length ? e.n - 1 - pad : e.n - 1; p.moveTo(e.xs[i0], e.ys[i0]); for (let i = i0 + 1; i <= i1; i++) p.lineTo(e.xs[i], e.ys[i]); }
   }
@@ -432,7 +452,7 @@ class View {
     if (dark) { g.setTransform(k, 0, 0, this.row * this.dpr, (this.ox + this.sx) * this.dpr, (this.oy + this.sy - this.row * .03) * this.dpr); g.lineCap = 'butt'; g.lineJoin = 'round'; g.lineWidth = .76; for (const id in G.edges) if (this.glow[id] < 1) { g.strokeStyle = `rgba(26,17,46,${.56 * (1 - this.glow[id])})`; g.stroke(this.lane[id]); } this.base(); }
     if (this.air.length && !over) { g.lineCap = 'round'; g.setLineDash([S * .02, S * .22]); g.lineDashOffset = this.fx ? -t * S * .55 : 0; for (const [c, w] of [['rgba(60,24,10,.5)', .15], ['#ffd08a', .085]]) { g.strokeStyle = c; g.lineWidth = S * w; g.beginPath(); for (const e of this.air) { g.moveTo(this.px(e.xs[0]), this.py(e.ys[0])); g.lineTo(this.px(e.xs[e.n - 1]), this.py(e.ys[e.n - 1])); } g.stroke(); } g.setLineDash([]); }
     const many = G.forks.length > 0 || G.spawns.length > 1, want = over ? 0 : G.phase === 'build' ? (many || G.wave === 0 ? .92 : 0) : this.openT < 2.6 ? .92 : many ? .34 : 0; this.flow += (want - this.flow) * Math.min(1, dt * 4 + (this.t < .1 ? 1 : 0)); if (this.flow < .02) return;
-    const s = this.chev(), GAP = .8, o = this._o || (this._o = {}); for (const id in G.edges) { if (!(lit[id] > 0)) continue; const e = G.edges[id], a = this.flow * this.glow[id]; let d = ((this.fx ? t * .85 : 0) - this.dist[id]) % GAP; if (d < 0) d += GAP; const end = e.len - (e.next.length === 1 && this.joins[e.next[0].id] > 1 ? .42 : 0); for (; d < end; d += GAP) { NM.edgeAt(e, d, o); if (o.y > -.4 && o.y < 10.2 && o.x > -.4 && o.x < 8.4) this.blit(s, this.px(o.x), this.py(o.y - .03), 1, 1, Math.atan2(o.dy, o.dx), a); } } this.base();
+    const s = this.chev(), GAP = .8, o = this._o || (this._o = {}); for (const id in G.edges) { if (!(lit[id] > 0)) continue; const e = G.edges[id], a = this.flow * this.glow[id]; let d = ((this.fx ? t * .85 : 0) - this.dist[id]) % GAP; if (d < 0) d += GAP; const end = e.len - (e.next.length === 1 && this.joins[e.next[0].id] > 1 ? .42 : 0); for (; d < end; d += GAP) { NM.edgeAt(e, d, o); if (o.y > -.4 && o.y < 10.2 && o.x > -.4 && o.x < 8.4) this.blit(s, this.px(o.x), this.py(o.y - .03), 1, 1, Math.atan2(o.dy * this.row, o.dx * S), this.crossings.length ? a * this.crossFade(o) : a); } } this.base();
   }
   /* 角色上面：頭像牌、沒人走的牌子、開始時帶路的頭像 */
   drawSigns(dt, t) {

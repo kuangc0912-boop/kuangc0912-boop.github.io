@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<title>吃飽再走｜六張地圖試玩</title>
+<meta name="robots" content="noindex,nofollow">
+<meta name="description" content="台灣妖怪夜市塔防：擺攤位把妖怪餵飽，不用下載，點開就玩。">
+<meta property="og:type" content="website">
+<meta property="og:title" content="吃飽再走">
+<meta property="og:description" content="台灣妖怪夜市塔防：擺攤位把妖怪餵飽，不用下載，點開就玩。">
+<meta property="og:url" content="https://kuangc0912-boop.github.io/chibao-mobile-7365f20/">
+<meta property="og:image" content="https://kuangc0912-boop.github.io/chibao-mobile-7365f20/thumb.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:locale" content="zh_TW">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/png" href="icon.png">
+<link rel="apple-touch-icon" href="icon.png">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#e5412d">
+<link rel="stylesheet" href="css/font.css?v=b16bafee">
+<link rel="stylesheet" href="css/style.css?v=fbcb9141">
+</head>
+<body>
+<div id="app">
+  <div class="load" id="load" role="status"><b>載入中</b><span><i></i></span></div>
+  <section id="home" class="scr" hidden>
+    <canvas id="poster" role="img" aria-label="阿嬤站在夜市街上，屋頂後面有一隻很餓的饕餮，妖怪們排隊走過"></canvas>
+    <h1 style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)">吃飽再走：台灣妖怪夜市塔防</h1>
+    <div class="home-panel" id="homePanel"><div class="in" id="homeIn"></div></div>
+  </section>
+
+  <section id="battle" class="scr" hidden>
+    <canvas id="board" role="img" aria-label="夜市棋盤"></canvas>
+    <div class="hole" id="hole"></div>
+    <header class="hud">
+      <div class="pill" id="hLives" title="供品，變成 0 就輸了"><canvas class="ar" data-art="icon:peach" style="width:30px;height:30px" aria-hidden="true"></canvas><b>20</b></div>
+      <div class="pill" id="hCoins" title="元"><canvas class="ar" data-art="icon:coin" style="width:30px;height:30px" aria-hidden="true"></canvas><b>0</b></div>
+      <div class="pill wave" id="hWave"></div>
+      <span class="sp"></span>
+      <button class="ib" id="bSpeed" aria-label="遊戲速度" title="速度（F）">1×</button>
+      <button class="ib" id="bPause" aria-label="暫停" title="暫停（P）"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14" stroke-width="5"/></svg></button>
+    </header>
+    <button class="bossbar" id="bossbar" hidden></button>
+    <button class="newfoe" id="newfoe" hidden></button>
+    <div class="banner" id="banner" aria-live="polite"></div>
+    <div class="spot" id="spot" hidden></div>
+    <div class="tip" id="tip" role="status" hidden></div>
+    <div class="fly" id="fly" role="status" hidden></div>
+    <div class="counter" id="counter">
+      <div class="side">
+        <div class="peek" id="peek" hidden></div>
+        <div class="ctrl">
+          <button class="tool hero" id="bHero"></button>
+          <button class="tool" id="bCrack" aria-label="鞭炮：炸暈一圈妖怪" title="鞭炮（W）"><canvas class="ar" data-art="icon:crack" style="width:38px;height:38px" aria-hidden="true"></canvas><span class="tl">鞭炮</span><span class="cd"></span><span class="n"></span></button>
+          <button class="tool" id="bExtra" aria-label="加菜：一台攤位 6 秒內快 2.4 倍" title="加菜（E）"><canvas class="ar" data-art="icon:extra" style="width:38px;height:38px" aria-hidden="true"></canvas><span class="tl">加菜</span><span class="cd"></span><span class="n"></span></button>
+          <button class="tool" id="bBag" aria-label="道具" title="道具（B）" hidden><canvas class="ar" data-art="icon:bag" style="width:38px;height:38px" aria-hidden="true"></canvas><span class="tl">道具</span><span class="lv">3</span></button>
+          <button class="start" id="bStart" title="開始（空白鍵）"></button>
+        </div>
+        <div id="slot"></div>
+        <div class="info" id="info" hidden></div>
+      </div>
+      <div class="shelf" id="shelf"></div>
+    </div>
+    <svg class="hand" id="hand" viewBox="0 0 46 46" aria-hidden="true" hidden><path d="M14 3c3 0 5 2 5 5v11l2-1c3-1 5 0 6 2 3-1 5 0 6 2 4-1 7 1 7 5 0 9-3 15-12 16-8 1-12-3-16-9l-6-9c-2-4 2-6 5-4l3 3V8c0-3 0-5 0-5z" fill="#fff" stroke="#2b1a2e" stroke-width="3" stroke-linejoin="round"/></svg>
+  </section>
+
+  <section id="pageScr" class="scr" hidden></section>
+  <div class="turn" id="turn" hidden><svg viewBox="0 0 64 64" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><rect x="27" y="8" width="26" height="46" rx="5"/><path d="M37 47h6M17 50C8 43 6 31 11 20M4 25l7-7 6 8"/></svg><b>把手機轉直來玩</b><span>直的畫面，棋盤比較大。</span></div>
+</div>
+<script src="js/data.js?v=52c8e1fc"></script>
+<script src="js/engine.js?v=6ed4608d"></script>
+<script src="js/art.js?v=02dd1201"></script>
+<script src="js/picdata.js?v=e2446452"></script>
+<script src="js/pics.js?v=8a63aa45"></script>
+<script src="js/render.js?v=bd9de7dd"></script>
+<script src="js/scenes.js?v=5d7f18cc"></script>
+<script src="js/demo.js?v=b1bf48c4"></script>
+<script src="js/audio.js?v=15f80123"></script>
+<script>/* 吃飽再走 — 存檔與長期進度
+ * 先存瀏覽器，再同步到玩家自己的帳號（claude 的 db，只有本人讀得到），換裝置能接著玩。
+ * 兩邊都抓不到也能玩，只是關掉就沒了。
+ */
+(function (root) {
+'use strict';
+const NM = root.NM, KEY = 'chibao.preview.sixmaps.1', S = NM.STAGES, OLD = S.filter(s => !s.add); /* add：後來才插進第 1、2 站的關卡 */
+const fresh = () => ({
+  v: 1, stars: {}, hot: {}, tokens: 0, fed: 0, seen: {}, found: {}, perks: {}, skins: ['classic'], skin: 'classic', pro: false, got: { free: 0, pro: 0 },
+  best: 0, daily: { date: '', done: false, best: 0 }, loadout: [], hero: 'ama', diff: 1, set: { music: .5, sfx: .8, mute: false, fx: true, auto: false, speed: 1 }, tut: {}, known: {}, run: null, all: false, wins: 0, t: 0, epoch: 0,
+  sign: { date: '', n: 0 }, quest: { date: '', ids: [], n: [0, 0, 0], got: [0, 0, 0], gift: '' }, /* 簽到、今天的三個任務 */
+  keep: {}, /* 插入新關卡之前就開放的關卡，不會被鎖回去 */
+  bag: { ticket: 1, candy: 1, ring: 1, stand: 1, lucky: 1 }, /* 道具：每種先送 1 個 */
+});
+/* 讀回來的資料逐欄補齊，舊存檔或壞檔都不會讓遊戲掛掉 */
+function clean(d) {
+  const o = fresh(); if (!d || typeof d !== 'object') return o;
+  for (const k in o) { const a = o[k], b = d[k]; if (b === undefined || b === null) continue; if (Array.isArray(a)) { if (Array.isArray(b)) o[k] = b; } else if (a && typeof a === 'object') { if (typeof b === 'object') o[k] = { ...a, ...b }; } else if (a === null || typeof a === typeof b) o[k] = b; }
+  /* 舊存檔：已經走到第 2、3 站的人，那一關照樣開著；打到一半的那局記的是「第幾個」，照關卡編號重新對 */
+  if (!d.keep) for (const [a, b] of [['1-3', '2-1'], ['2-3', '3-1']]) if (o.stars[a]) o.keep[b] = 1;
+  const m = o.run && o.run.mode, at = m && m.k === 'stage' && o.run.g && o.run.g.o ? S.findIndex(s => s.id === o.run.g.o.stage) : -1; if (at >= 0 && at !== m.i) o.run = { ...o.run, mode: { ...m, i: at } };
+  o.skins = o.skins.filter(s => NM.SKINS[s]); if (!o.skins.includes('classic')) o.skins.unshift('classic'); if (!o.skins.includes(o.skin)) o.skin = 'classic'; o.loadout = o.loadout.filter(t => NM.STALLS[t]); if (!NM.HEROES[o.hero]) o.hero = 'ama'; if (![0, 1, 2].includes(o.diff)) o.diff = 1; for (const k in o.bag) if (NM.ITEMS[k]) o.bag[k] = Math.max(0, Math.min(99, o.bag[k] | 0)); else delete o.bag[k]; return o;
+}
+const Save = {
+  d: fresh(), raw: null, mine: '', ok: true, back: false, doc: null, cloud: false, dirty: false, far: null, onpull: null,
+  /* 進度存兩份：瀏覽器一份，這個分頁自己也記一份。瀏覽器那份不見了（例如無痕模式被手機收掉），重新載入時就用分頁這份 */
+  load() {
+    let s = null, t = null; try { s = root.localStorage.getItem(KEY); root.localStorage.setItem(KEY + '.try', '1'); root.localStorage.removeItem(KEY + '.try'); } catch (e) { this.ok = false; }
+    if (!s) try { const h = root.history.state; if (h && typeof h.marketPreview === 'string') t = h.marketPreview; } catch (e) { /* 沒有就算了 */ }
+    this.raw = s; try { this.d = clean(JSON.parse(s || t || 'null')); } catch (e) { this.d = fresh(); } this.mine = JSON.stringify(this.d); this.back = !!t; if (t) this.write(); return this.d;
+  },
+  write() { const s = this.mine = JSON.stringify(this.d); try { root.localStorage.setItem(KEY, s); this.raw = s; this.ok = true; } catch (e) { this.ok = false; } if (!root.claude) try { root.history.replaceState({ ...root.history.state, marketPreview: s }, ''); } catch (e) { /* 太頻繁會被擋，下次再記 */ } },
+  /* 同時開兩個分頁：別的分頁存過新進度，就先合進來，不能用這邊的舊進度蓋掉。own：音量和正在打的那局用這個分頁的 */
+  sync(own) {
+    let s = null, f; try { s = root.localStorage.getItem(KEY); if (!s || s === this.raw) return false; f = clean(JSON.parse(s)); } catch (e) { return false; }
+    const d = this.d, had = JSON.stringify(d) !== this.mine, o = this.newer(f, d) ? this.join(f, d) : this.join(d, f); if (own) { o.set = d.set; if (f.epoch === d.epoch) o.run = d.run || o.run; }
+    this.raw = s; Object.assign(d, clean(o)); const n = JSON.stringify(d); this.mine = had || n !== s ? '' : n; return true;
+  },
+  /* 要離開了：有還沒存的才存 */
+  flush() { if (this._t || JSON.stringify(this.d) !== this.mine) this.put(); },
+  put() { clearTimeout(this._t); this._t = 0; this.sync(true); this.d.t = Math.max(Date.now(), (this.d.t || 0) + 1); this.dirty = true; this.write(); this.push(); },
+  /* 請瀏覽器不要自己清掉存檔（Firefox 會跳視窗問，就不問了） */
+  lasting() { try { const n = root.navigator; if (!root.claude && n.storage && n.storage.persist && !/firefox/i.test(n.userAgent)) n.storage.persist().catch(() => {}); } catch (e) { /* 沒有這個功能 */ } },
+  soon() { clearTimeout(this._t); this._t = setTimeout(() => this.put(), 400); },
+  reset() { const set = this.d.set; this.d = fresh(); this.d.set = set; this.d.epoch = Date.now(); this.far = null; this.put(); this.push(true); },
+  replace(d) { Object.assign(this.d, clean(d)); this.write(); }, clean,
+
+  /* ── 帳號同步 ──
+   * 兩份進度比較：先看誰比較晚按過「清空進度」，再看誰餵得多，最後看誰比較新。
+   * 第一次讀取成功之前絕對不寫，免得用空白進度蓋掉別台裝置的存檔。 */
+  newer(a, b) { for (const k of ['epoch', 'fed', 't']) { const x = a[k] || 0, y = b[k] || 0; if (x !== y) return x > y; } return false; },
+  /* 兩份合成一份：以 a 為主，星星和發現過的東西兩邊都留。中間按過「清空進度」就不合 */
+  join(a, b) {
+    const o = clean(a), p = clean(b); if (o.epoch !== p.epoch) return o;
+    for (const k of ['stars', 'hot', 'seen', 'found', 'known', 'tut', 'keep']) for (const i in p[k]) if (!(o[k][i] >= p[k][i])) o[k][i] = p[k][i];
+    o.best = Math.max(o.best, p.best); o.wins = Math.max(o.wins, p.wins); o.skins = [...new Set([...o.skins, ...p.skins])]; return o;
+  },
+  /* 帳號的進度抵達時玩家正在打：先收在 far，也先不寫回帳號（免得蓋掉它），離開戰鬥再合。own：音量和正在打的那局用這台的 */
+  settle(own) {
+    const f = this.far, d = this.d; if (!f) return false; this.sync(true); this.far = null; const n = this.newer(f, d), o = n ? this.join(f, d) : this.join(d, f);
+    o.tut = { ...d.tut, ...o.tut }; if (own) { o.set = d.set; if (f.epoch === d.epoch) o.run = d.run || o.run; } this.replace(o); this.put(); return n;
+  },
+  async read() { const s = await this.doc.get(); return s.exists && !(s.metadata && s.metadata.fromCache) ? clean(JSON.parse(s.data().json)) : null; },
+  async connect() {
+    try {
+      const c = null; if (!c || !c.use) return; const [db, user] = await Promise.all([c.use('db'), c.use('user')]); if (!db || !user) return; const id = await user.id(); if (!id) return;
+      const doc = db.doc(`data/users/${id}/save`), snap = await doc.get(); if (snap.metadata && snap.metadata.fromCache) return;
+      this.doc = doc; this.cloud = true; const far = snap.exists ? clean(JSON.parse(snap.data().json)) : null; if (far && this.newer(far, this.d)) { this.far = far; if (this.onpull) this.onpull(); else this.settle(); } else if (!far || this.newer(this.d, far)) { if (far) this.replace(this.join(this.d, far)); this.dirty = true; this.push(true); }
+    } catch (e) { this.cloud = !!this.doc; }
+  },
+  /* 一次只寫一筆，兩次之間至少隔 6 秒。寫之前先看一眼帳號：別台裝置玩得更多，就改成接上它 */
+  push(now) {
+    if (!this.doc || !this.dirty || this.busy || this.far) return; const wait = now ? 0 : Math.max(0, 6000 - (Date.now() - (this.sent || 0))); clearTimeout(this._p);
+    this._p = setTimeout(async () => { this.busy = true; this.sent = Date.now(); try { const far = now ? null : await this.read(); if (far && this.newer(far, this.d)) { this.busy = false; this.far = far; if (this.onpull) this.onpull(); else this.settle(); return; } this.dirty = false; await this.doc.set({ json: JSON.stringify(this.d), t: this.d.t }); } catch (e) { this.dirty = true; this.fail = (this.fail | 0) + 1; if (this.fail > 5) { this.doc = null; this.cloud = false; } } this.busy = false; if (this.dirty) this.push(); }, wait);
+  },
+
+  /* ── 星星 ── 每關最多 3 顆，用大辣過關再加 1 顆 */
+  stars() { let n = 0; for (const s of S) n += (this.d.stars[s.id] | 0) + (this.d.hot[s.id] ? 1 : 0); return n; },
+  spent() { let n = 0; for (const p of NM.PERKS) for (let i = 0; i < (this.d.perks[p.id] | 0); i++) n += p.cost[i]; return n; },
+  free() { return this.stars() - this.spent(); },
+  open(i) { const d = this.d, id = S[i].id; return d.all || i === 0 || !!(d.stars[S[i - 1].id] || d.stars[id] || d.keep[id]); },
+  reach() { let k = 0; for (let i = 0; i < S.length; i++) if (this.open(i)) k = i; return k; },
+  /* 接下來該玩哪一關：走到最遠的那關；那關過了，就回頭找還沒過的。全部過完是 -1 */
+  next() { const k = this.reach(); return !this.d.all && !this.d.stars[S[k].id] ? k : S.findIndex((s, i) => this.open(i) && !this.d.stars[s.id]); },
+  stalls() { const u = []; for (let i = 0; i <= this.reach(); i++) u.push(...S[i].unlock); return u; },
+  hero(id) { return this.d.all || this.stars() >= NM.HEROES[id].unlock; },
+  endless() { return this.d.all || !!this.d.stars['1-3']; },
+  /* 道具：過了 1-2 才教；今日特餐不能用，大家條件一樣 */
+  items(mode) { return mode ? mode.k === 'endless' || mode.k === 'stage' && (mode.i > 1 || !!this.d.stars['1-2']) : this.d.all || !!this.d.stars['1-2']; },
+  dailyOpen() { return this.d.all || !!this.d.stars['1-1']; },
+  /* 上次的配置 + 自動補滿 6 攤 */
+  loadout(pool = this.stalls(), must = []) { const L = [...new Set([...must, ...this.d.loadout.filter(t => pool.includes(t))])].slice(0, 6); for (const t of pool) if (L.length < 6 && !L.includes(t)) L.push(t); return NM.STALL_ORDER.filter(t => L.includes(t)); },
+
+  /* ── 通行證 ── */
+  /* 舊版升級比較快：已經領過的級數不會倒退 */
+  passLv() { const T = NM.PASS.sum, n = NM.PASS.tiers.length; let L = Math.min(n, this.d.got.free | 0); while (L < n && this.d.fed >= T[L + 1]) L++; return L; },
+  passNext() { const L = this.passLv(), T = NM.PASS.sum, a = T[L], b = T[L + 1]; return b === undefined ? null : { left: b - this.d.fed, part: Math.max(0, Math.min(1, (this.d.fed - a) / (b - a))) }; },
+  passReady() { const L = this.passLv(); return L > this.d.got.free || (this.d.pro && L > this.d.got.pro); },
+  claim() {
+    const L = this.passLv(), d = this.d, out = { tokens: 0, skins: [], items: [] }; for (const k of d.pro ? ['free', 'pro'] : ['free']) { for (let i = d.got[k]; i < L; i++) { const r = NM.PASS.tiers[i][k]; if (typeof r === 'number') out.tokens += r; else if (NM.ITEMS[r]) { d.bag[r] = Math.min(99, (d.bag[r] | 0) + 1); out.items.push(r); } else if (r && !d.skins.includes(r)) { d.skins.push(r); out.skins.push(r); } else if (r) out.tokens += 200; } d.got[k] = Math.max(d.got[k], L); }
+    d.tokens += out.tokens; this.put(); return out;
+  },
+
+  /* ── 今日特餐 ── 同一天每個人拿到一樣的關卡和條件 */
+  today() { const n = new Date(); return `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}-${String(n.getDate()).padStart(2, '0')}`; },
+  /* ── 簽到、每日任務 ── 過了 1-1 才有。把手機時間往前調太多再調回來，不會卡住 */
+  later(date) { const t = this.today(); if (!date || date < t) return true; const n = new Date(); n.setDate(n.getDate() + 2); return date > `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}-${String(n.getDate()).padStart(2, '0')}`; },
+  canSign() { return this.dailyOpen() && this.later(this.d.sign.date); },
+  give(r) { const d = this.d; if (typeof r === 'number') d.tokens += r; else d.bag[r] = Math.min(99, (d.bag[r] | 0) + 1); },
+  sign() { this.sync(true); /* 別的分頁可能領過了 */ if (!this.canSign()) return null; const s = this.d.sign, r = NM.SIGN[(s.n | 0) % 7]; r.forEach(x => this.give(x)); this.d.sign = { date: this.today(), n: (s.n | 0) + 1 }; this.put(); return r; },
+  quests() {
+    if (!this.dailyOpen()) return null; const q = this.d.quest, T = NM.TASKS; if (!this.later(q.date) && Array.isArray(q.ids) && q.ids.length === 3 && q.ids.every(x => Array.isArray(x) && T[x[0]] && x[1] > 0) && [q.n, q.got].every(a => Array.isArray(a) && a.length === 3)) return q;
+    const date = this.today(), r = new NM.RNG([...date].reduce((a, c) => Math.imul(a, 33) + c.charCodeAt(0) >>> 0, 11)); for (let i = 0; i < 5; i++) r.next();
+    const ids = [0, 1, 2].map(s => { const k = r.pick(Object.keys(T).filter(k => T[k].slot === s && (!T[k].need || this.d.all || this.d.stars[T[k].need]))); return [k, r.pick(T[k].n)]; }); return this.d.quest = { date, ids, n: [0, 0, 0], got: [0, 0, 0], gift: r.pick(NM.ITEM_ORDER) };
+  },
+  /* 做了一件事，看有沒有完成任務。完成就直接給獎勵，把要說的話放進 fin */
+  fin: [],
+  tick(k, n = 1) {
+    const q = this.quests(); if (!q) return; q.ids.forEach(([id, need], i) => {
+      if (id !== k || q.got[i]) return; const T = NM.TASKS[id]; q.n[i] = Math.min(need, T.max ? Math.max(q.n[i], n) : q.n[i] + n); if (q.n[i] < need) return this.soon();
+      q.got[i] = 1; this.give(T.pay); this.fin.push(`${T.t(need)}，代幣 +${T.pay}`); if (q.got.every(x => x)) { this.give(q.gift); this.fin.push(`今天的任務都做完了，送你${NM.ITEMS[q.gift].name}`); } this.soon();
+    });
+  },
+  dailyPlan(date = this.today()) {
+    const seed = [...date].reduce((a, c) => Math.imul(a, 31) + c.charCodeAt(0) >>> 0, 7), r = new NM.RNG(seed); for (let i = 0; i < 5; i++) r.next(); const stage = OLD[2 + r.int(9)] /* 1-3 到 4-2，不含後來插進去的 */, pool = NM.DAILY_MODS.slice(), a = pool.splice(r.int(pool.length), 1)[0], b = r.pick(pool.filter(m => !(a.id === 'nohero' && m.id === 'fragile')));
+    return { date, stage: stage.id, mods: [a, b], seed, reward: 60 + a.bonus + b.bonus };
+  },
+};
+NM.Save = Save;
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+<script src="js/stat.js?v=9df5dfa2"></script>
+<script src="js/battle.js?v=a36205fc"></script>
+<script src="js/ui.js?v=f12cec15"></script>
+<script src="js/main.js?v=248f3eed"></script>
+<style>
+#market{position:fixed;z-index:1000;inset:0;overflow:auto;overscroll-behavior:contain;background:radial-gradient(ellipse at 50% 0,#246654,#123f3e 80%);color:#ffefd1;padding:calc(18px + env(safe-area-inset-top)) 14px calc(20px + env(safe-area-inset-bottom));font:600 15px/1.45 system-ui,sans-serif}
+#market main{margin:auto;max-width:510px}#market h1{font:900 32px/1.24 var(--f);color:#ffce53;text-shadow:0 3px #351d2d;text-align:center}
+#market p{text-align:center;font-size:13px;margin:6px 0 14px}
+#market h2{font-size:16px;margin:14px 0 6px;letter-spacing:2px}
+#market section{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+#market button{background:#ffefd1;border:2px solid #281929;box-shadow:0 4px #261b2b;border-radius:13px;overflow:hidden;color:#2b1a2e;padding:0 0 6px;font:750 clamp(12px,3.5vw,16px)/1.4 system-ui,sans-serif}
+#market button:active{transform:translateY(3px);box-shadow:none}
+#market img{width:100%;aspect-ratio:4/5;display:block;border-bottom:2px solid #281929}
+#market b{display:block;color:#ae3022;font-size:14px;line-height:1.65}
+#market .back{padding:10px 18px;min-height:46px;display:block;margin:18px auto 8px;background:#ffca4b;font-size:16px}
+@media(max-height:640px){#market main{max-width:320px}#market h1{font-size:25px}#market h2{margin:8px 0 4px}#market p{margin:4px 0 6px}#market .back{margin-top:14px}}
+</style>
+<div id="market"><main><h1>吃飽再走</h1><p>點一張地圖試玩，重新整理可再選關。</p>
+<h2>廟口夜市</h2><section><button disabled data-map="1-4"><img alt=""><b>1-4</b>越繞越裡面</button><button disabled data-map="1-5"><img alt=""><b>1-5</b>位子不夠</button><button disabled data-map="1-6"><img alt=""><b>1-6</b>鬼王兄弟</button></section><h2>漁港夜市</h2><section><button disabled data-map="2-4"><img alt=""><b>2-4</b>十字路口</button><button disabled data-map="2-5"><img alt=""><b>2-5</b>先付錢</button><button disabled data-map="2-6"><img alt=""><b>2-6</b>一邊一隻</button></section>
+<button disabled class="back">開啟原手機試玩版</button><p id="ready">遊戲載入中…</p></main></div>
+<script>
+(()=>{
+const menu=document.getElementById('market');
+for(const el of menu.querySelectorAll('[data-map]'))el.querySelector('img').src=NM.PIC.maps[el.dataset.map].src;
+function ready(){
+ const A=NM.app,S=NM.Save;
+ if(!A||A.scr!=='home')return requestAnimationFrame(ready);
+ document.getElementById('ready').textContent='這裡的進度獨立儲存，不影響原試玩版。';
+ for(const btn of menu.querySelectorAll('button'))btn.disabled=false;
+ menu.addEventListener('click',e=>{
+   const el=e.target.closest('button');if(!el)return;
+   const id=el.dataset.map;
+   if(!id){location.href='./';return}
+   const i=NM.STAGES.findIndex(s=>s.id===id);if(i<0)return;
+   A.gated=false;A.signAsk=S.today();S.d.keep[id]=1;
+   A.snd.cue('wave');A.prep(i);menu.remove();
+ });
+}
+ready();
+})();
+</script>
+</body>
+</html>
