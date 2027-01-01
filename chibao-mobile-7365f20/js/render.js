@@ -336,7 +336,7 @@ class View {
     for (const e of G.spawns) list.push(e.ys[0] < 0 ? .94 : e.ys[0] + .1, 5, e);
     const n = list.length / 3, idx = this._idx || (this._idx = []); idx.length = 0; for (let i = 0; i < n; i++) idx.push(i); idx.sort((a, b) => list[a * 3] - list[b * 3]);
     for (const i of idx) { const o = list[i * 3 + 2]; switch (list[i * 3 + 1]) { case 0: this.blit(this.decorSprite(o.name, o.v), this.px(o.x), this.py(o.y), o.s * o.flip, o.s, o.name === 'wisp' ? Math.sin(t * 2 + o.x) * .1 : 0); break; case 1: this.drawStall(o, t); break; case 2: this.drawFoe(o, t); break; case 3: this.drawHero(o, t); break; case 4: this.drawTable(); break; case 5: this.drawGate(o); break; case 6: this.drawProp(o, t, ui); break; case 7: this.drawTrain(o); break; case 8: this.blit(this.decorSprite('onsen', 0), this.px(o.x), this.py(o.y + .2)); } }
-    this.base(); for (const h of G.shots) this.drawShot(h); this.base(); this.drawFog(dt, t); this.drawRain(dt, t); this.drawSigns(dt, t); this.drawTags(t); this.drawFx(dt); if (this.fx) this.drawMotes(dt, t); this.drawAim(t, ui);
+    this.base(); for (const h of G.shots) this.drawShot(h); this.base(); this.drawFog(dt, t, ui); this.drawRain(dt, t); this.plotMarks(ui); this.drawSigns(dt, t); this.drawTags(t); this.drawFx(dt); if (this.fx) this.drawMotes(dt, t); this.drawAim(t, ui);
     if (this.flash > 0) { this.flash = Math.max(0, this.flash - dt * 2.4); g.setTransform(this.dpr, 0, 0, this.dpr, 0, 0); const v = g.createRadialGradient(this.W / 2, this.H / 2, Math.min(this.W, this.H) * .3, this.W / 2, this.H / 2, Math.max(this.W, this.H) * .7); v.addColorStop(0, 'rgba(229,40,40,0)'); v.addColorStop(1, `rgba(229,40,40,${this.flash * .55})`); g.fillStyle = v; g.fillRect(0, 0, this.W, this.H); }
   }
   /* 陣雨：下大雨時畫斜斜的雨絲，停了慢慢淡掉 */
@@ -347,13 +347,16 @@ class View {
     g.stroke(); g.fillStyle = `rgba(20,40,70,${.14 * this.wet})`; g.fillRect(this.px(-1), this.py(-1), S * 10, this.row * 12); g.restore();
   }
   /* 霧：一團一團慢慢飄。風扇一開就往外吹散，頭目噴熱氣的時候變濃 */
-  drawFog(dt, t) {
+  drawFog(dt, t, ui) {
     const G = this.game, to = [0, .46, .8][G.mist]; if (this.mist === null) this.mist = to; this.mist += clamp(to - this.mist, -dt * .9, dt * 1.1); this.blown = clamp(this.blown + (G.blow ? dt * 1.4 : -dt * .5), 0, 1); if (this.mist < .01) return;
     const g = this.g, S = this.S, k = this.blown, F = G.props.find(p => p.k === 'fan') || { x: 4, y: 5 }, m = this.sprite('mist', 128, 128, 64, 64, q => { const l = q.createRadialGradient(0, 0, 0, 0, 0, 62); l.addColorStop(0, 'rgba(232,244,248,.95)'); l.addColorStop(.5, 'rgba(226,240,246,.55)'); l.addColorStop(1, 'rgba(222,238,246,0)'); q.fillStyle = l; q.fillRect(-64, -64, 128, 128); }, .5);
     const x0 = -this.ox / S - 1.5, w = this.W / S + 3, y0 = -this.oy / this.row - 1, h = this.H / this.row + 2, n = Math.min(30, Math.round(w * h / 8)), T = this.fx ? t : 0;
     /* 先在小畫布上把霧疊好，再放大貼上去一次：疊很多層也不會拖慢手機 */
     const Q = 6, c = this.fogC || (this.fogC = document.createElement('canvas')), cw = Math.ceil(this.W / Q), ch = Math.ceil(this.H / Q); if (c.width !== cw || c.height !== ch) { c.width = cw; c.height = ch; } const f = c.getContext('2d'); f.globalAlpha = 1; f.clearRect(0, 0, cw, ch);
-    for (let i = 0; i < n; i++) { const a = i * .618034 % 1, b = (i * .754878 + .3) % 1, v = .12 + .1 * (i * .37 % 1); let x = x0 + ((a * w + T * v) % w), y = y0 + b * h + Math.sin(T * .3 + i * 2) * .3; const e = Math.min(1, (x - x0) / 1.2, (x0 + w - x) / 1.2); if (k > 0) { const dx = x - F.x, dy = y - F.y, d = Math.hypot(dx, dy) || 1; x += dx / d * k * 4; y += dy / d * k * 4; } const z = S * (3.6 + 1.8 * (i * .53 % 1)); f.globalAlpha = clamp(this.mist * e * (.62 + .2 * Math.sin(T * .5 + i)), 0, 1); f.drawImage(m.c, (this.px(x) - z / 2) / Q, (this.py(y) - z * .34) / Q, z / Q, z * .68 / Q); } g.drawImage(c, 0, 0, cw * Q, ch * Q);
+    for (let i = 0; i < n; i++) { const a = i * .618034 % 1, b = (i * .754878 + .3) % 1, v = .12 + .1 * (i * .37 % 1); let x = x0 + ((a * w + T * v) % w), y = y0 + b * h + Math.sin(T * .3 + i * 2) * .3; const e = Math.min(1, (x - x0) / 1.2, (x0 + w - x) / 1.2); if (k > 0) { const dx = x - F.x, dy = y - F.y, d = Math.hypot(dx, dy) || 1; x += dx / d * k * 4; y += dy / d * k * 4; } const z = S * (3.6 + 1.8 * (i * .53 % 1)); f.globalAlpha = clamp(this.mist * e * (.62 + .2 * Math.sin(T * .5 + i)), 0, 1); f.drawImage(m.c, (this.px(x) - z / 2) / Q, (this.py(y) - z * .34) / Q, z / Q, z * .68 / Q); }
+    const focus = ui && (ui.drag || ui.arm || ui.sel || ui.plot);
+    g.save(); if (this.phone && focus) g.globalAlpha = .42;
+    g.drawImage(c, 0, 0, cw * Q, ch * Q); g.restore();
   }
   /* ───────── 地圖機關 ───────── */
   drawProp(p, t, ui) {
@@ -563,7 +566,7 @@ class View {
     if (h.id === 'cat') return; this.base();
   }
   drawTable() { const G = this.game, k = clamp(G.lives / G.maxLives, 0, 1), n = Math.ceil(k * 6), x = this.px(G.goal.x), y = this.py(G.goal.y + .34); this.hitT += 1 / 60; const q = this.hitT < .35 ? Math.sin(this.hitT * 60) * .06 * (1 - this.hitT / .35) : 0; this.blit(this.sprite('table' + n, 120, 92, 60, 80, g => A.table(g, n / 6)), x, y, .98, .98, q); }
-  drawGate(e) { const x = clamp(e.xs[0], .25, 7.75), top = e.ys[0] < 0; this.blit(this.sprite('gate', 124, 112, 62, 98, g => A.gate(g)), this.px(top ? e.xs[0] : x), this.py(top ? .96 : e.ys[0] >= 10 ? 9.84 : Math.min(e.ys[0] + .3, 9.92)), .84, .84); }
+  drawGate(e) { const x = clamp(e.xs[0], .25, 7.75), top = e.ys[0] < 0; this.blit(this.sprite('gate', 124, 112, 62, 98, g => A.gate(g)), this.px(top ? e.xs[0] : x), this.py(top ? .96 : e.ys[0] >= 10 ? (this.phone ? 9.70 : 9.84) : Math.min(e.ys[0] + .3, 9.92)), .84, .84); }
 
   drawShot(h) {
     if (h.delay > 0) return; const S = this.S, g = this.g, x = this.px(h.x), y = this.py(h.y) - (h.z || 0) * S, name = SHOTNAME(h); let rot = 0, k = 1; const s = this.sprite('b:' + name, 116, 60, 58, 30, q => A.SHOT[name](q));
@@ -598,10 +601,40 @@ class View {
     } g.globalAlpha = 1;
   }
   /* 拖曳中的攤位、待放的法術 */
+  /* 煙霧、棚頂都畫好才補空格標誌。位置跟觸控判定完全一致。 */
+  plotMarks(ui) {
+    if (!this.phone) return;
+    const a = ui.drag || ui.arm, placing = a && ['build','move','hand'].includes(a.k);
+    if (!placing && !this.game.mist) return;
+    const g = this.g, r = Math.max(3.4, Math.min(this.S, this.row) * .112);
+    this.base(); g.save(); g.lineCap = 'round'; g.beginPath();
+    for (const p of this.game.plots) {
+      if (p.stall || p === ui.plot || p === ui.drag?.plot) continue;
+      const x = this.px(p.x), y = this.py(p.y + .02);
+      g.moveTo(x - r, y); g.lineTo(x + r, y); g.moveTo(x, y - r); g.lineTo(x, y + r);
+    }
+    g.strokeStyle = '#322036'; g.lineWidth = r * 1.12; g.stroke();
+    g.strokeStyle = placing ? '#fff5cb' : '#ffffff'; g.lineWidth = r * .54; g.stroke(); g.restore();
+  }
+  /* 落點的框比攤車稍寬，手指擋住中間時還看得見四個角。 */
+  dropMark(p, ok, merge) {
+    const g = this.g, w = this.S * .46, h = this.row * .46, r = Math.min(w,h) * .46;
+    this.base(); g.save(); g.translate(this.px(p.x), this.py(p.y)); g.lineCap = g.lineJoin = 'round'; g.beginPath();
+    for (const x of [-1,1]) for (const y of [-1,1]) {
+      g.moveTo(x * (w-r), y*h); g.lineTo(x*w,y*h); g.lineTo(x*w, y*(h-r));
+    }
+    if (!ok) { g.moveTo(-r,-r); g.lineTo(r,r); g.moveTo(-r,r); g.lineTo(r,-r); }
+    g.lineWidth = Math.max(5, r * .63); g.strokeStyle = '#291b30'; g.stroke();
+    g.lineWidth -= 2.6; g.strokeStyle = ok ? merge ? SUN : '#63ffcb' : '#ff745e'; g.stroke(); g.restore();
+  }
   drawAim(t, ui) {
     const g = this.g, S = this.S, G = this.game, d = ui.drag, a = ui.arm, ptr = ui.ptr;
     const show = (type, lv, spec, x, y, snap) => { const dd = NM.STALLS[type], i = Math.min(lv, 3) - 1, r = G.reach(dd, spec >= 0 ? dd.spec[spec].range : dd.range[i]), p = snap; this.base(); this.range(p ? p.x : this.tile(x, y).x, p ? p.y : this.tile(x, y).y, r, dd.fl ? FL[dd.fl].color : '#d8c1ff', t); this.drawStall({ type, lv, spec, x: 0, y: 0, def: dd, extra: 0, stun: 0, mv: 0 }, t, p ? this.px(p.x) : x, p ? this.py(p.y + .46) : y + S * .46, true); };
-    if (d && d.on && (d.k === 'build' || d.k === 'move' || d.k === 'hand')) { const s = d.k === 'move' ? d.s : d.k === 'hand' ? { type: G.hand.type, lv: G.hand.lv, spec: -1 } : { type: d.type, lv: 1, spec: -1 }; show(s.type, s.lv, s.spec, d.x, d.y, d.plot); const kind = d.k === 'move' && d.plot ? G.dropKind(d.s, d.plot.c, d.plot.r) : null; if (kind) { const q = this.label({ move: '搬到這', merge: '合併！', swap: '互換' }[kind], Math.round(S * .28), kind === 'merge' ? SUN : '#fff'); this.put(q, this.px(d.plot.x), this.py(d.plot.y - 1.12)); } this.base(); }
+    if (d && d.on && (d.k === 'build' || d.k === 'move' || d.k === 'hand')) { const s = d.k === 'move' ? d.s : d.k === 'hand' ? { type: G.hand.type, lv: G.hand.lv, spec: -1 } : { type: d.type, lv: 1, spec: -1 }; show(s.type, s.lv, s.spec, d.x, d.y, d.plot); const kind = d.k === 'move' && d.plot ? G.dropKind(d.s, d.plot.c, d.plot.r) : null; if (this.phone && d.plot) {
+        const p = d.plot, o = p.stall, hd = d.k === 'hand' && o && s.type === o.type && s.lv === o.lv && o.lv < G.cap && !o.freeSpec;
+        this.dropMark(p, !o || !!kind || hd, kind === 'merge' || hd);
+      }
+      if (kind) { const q = this.label({ move: '搬到這', merge: '合併！', swap: '互換' }[kind], Math.round(S * .28), kind === 'merge' ? SUN : '#fff'); this.put(q, this.px(d.plot.x), this.py(d.plot.y < 1.25 && this.phone ? d.plot.y + .85 : d.plot.y - 1.12)); } this.base(); }
     const spell = d && d.on && d.k === 'spell' ? d.id : a && (a.k === 'crack' || a.k === 'extra') ? a.k : null, pt = d && d.on && d.k === 'spell' ? { x: d.x, y: d.y } : ptr;
     if (spell === 'crack' && pt) { const q = this.tile(pt.x, pt.y); this.range(q.x, q.y, 1.35, '#ff7b4f', t); } if (spell === 'extra') for (const s of G.stalls) if (s.def.kind !== 'support') { const X = this.px(s.x), Y = this.py(s.y - 1.05) + Math.sin(t * 6 + s.x) * 3; this.put(this.icon('extra'), X, Y, this.u * .7); }
     if (ui.prop && ui.prop.def.r) this.range(ui.prop.x, ui.prop.y, ui.prop.def.r, '#ff8fb0', t);

@@ -48,6 +48,7 @@ class Battle {
       return g.stage.map.some((line, i) => '#o='.includes(line[c]) || g.plotAt[c + ',' + i] || g.freeTile(c, i)) ? 0 : .72;
     };
     const trimLeft = trim(0), trimRight = trim(7);
+    this.touchBox = { x: r.left - o.left, y: r.top - o.top, w: r.width, h: r.height };
     const k = g && g.plots.some(p => p.r === 0) ? .45 * Math.min(r.width / (8 - trimLeft - trimRight), r.height / 10.45) : 0;
     this.view.layout(W, H, { x: r.left - o.left, y: r.top - o.top + k, w: r.width, h: r.height - k, trimLeft, trimRight });
   }
@@ -252,7 +253,27 @@ class Battle {
     let foe = null, b = .5; if (!plot) for (const f of g.foes) { const d = Math.hypot(f.x - q.x, f.y - .1 - q.y) - f.r; if (!f.hid && d < b) { b = d; foe = f; } } const prop = this.propAt(q.x, q.y); if (prop) plot = foe = null; return { x: q.x, y: q.y, plot, stall: plot && plot.stall, road, foe, prop };
   }
   snap(x, y, touch = false) { const q = this.view.tile(x, y); let b = touch ? .96 : .78, p = null; for (const k of this.game.plots) { const d = Math.hypot(k.x - q.x, k.y - q.y); if (d < b) { b = d; p = k; } } return p; }
-  dragTo(d, p, touch) { const S = this.view.row, aim = d.k === 'spell' || d.k === 'item', off = aim ? (touch ? S * .7 : 0) : touch ? S * .8 : S * .1; d.on = true; d.x = p.x; d.y = p.y - off; d.touch = touch; d.plot = aim ? null : this.snap(d.x, d.y, touch); }
+  /* 手指通常放在預覽下方，靠近底邊時縮小偏移，最後一排在棋盤內就能放。 */
+  dragTo(d, p, touch) {
+    const v = this.view, S = v.row, aim = d.k === 'spell' || d.k === 'item', phone = touch && v.phone;
+    const off = touch ? (aim ? .7 : .8) : aim ? 0 : .1;
+    const inset = phone ? Math.min(off, Math.max(.12, (v.py(9.95) - p.y) / S * .88)) : off;
+    d.on = true; d.x = p.x; d.y = p.y - S * inset;
+    if (phone && !aim && p.y >= v.oy) d.y = Math.max(v.py(.06), d.y); d.touch = touch;
+    const r = this.touchBox;
+    d.outside = !!(phone && r && (p.y < r.y || p.y >= r.y + r.h || p.x < r.x || p.x >= r.x + r.w));
+    const prev = d.plot;
+    d.plot = aim || d.outside ? null : this.snap(d.x, d.y, touch);
+    if (phone && prev && d.plot && prev !== d.plot) {
+      const q = v.tile(d.x, d.y), dist = k => Math.hypot(k.x - q.x, k.y - q.y);
+      if (dist(prev) < dist(d.plot) + .12) d.plot = prev;
+    }
+  }
+  release(e, touch, cancel = false) {
+    const drag = this.ui.drag; if (!drag) return;
+    if (!cancel && this.game) this.dragTo(drag, this.pt(e), touch);
+    this.drop(drag, cancel || !this.game || drag.outside);
+  }
   drop(d, cancel) {
     const g = this.game; this.ui.drag = null; if (cancel) return; const over = d.y > this.view.oy - 10 && d.y < this.view.py(10) + 14;
     if (d.k === 'spell') { if (!over) return; const q = this.view.tile(d.x, d.y); if (d.id === 'crack') g.castCrack(q.x, q.y); else { const s = this.snap(d.x, d.y, d.touch); if (s && s.stall) g.castExtra(s.stall); else this.snd.play('back'); } return; }
@@ -264,9 +285,9 @@ class Battle {
   bind() {
     const E = this.el, H = E.hole; let d = null;
     const over = (el, make) => { /* 從按鈕拖到棋盤 */
-      let q = null; el.addEventListener('pointerdown', e => { if (e.button || !this.game) return; const c = make.pick(e); if (!c) return; q = { c, p: this.pt(e), touch: e.pointerType !== 'mouse', el: e.target.closest('button') }; try { q.el.setPointerCapture(e.pointerId); } catch (x) {} });
-      el.addEventListener('pointermove', e => { if (!q) return; const p = this.pt(e); if (!q.on && Math.hypot(p.x - q.p.x, p.y - q.p.y) > (q.touch ? 15 : 12)) { const o = make.drag(q.c); if (!o) { q = null; return; } q.on = true; this.ui.drag = o; this.ui.plot = null; this.arm(null); if (this.slotKind === 'stall') this.slot(null); } if (q && q.on && this.ui.drag) this.dragTo(this.ui.drag, p, q.touch); });
-      const up = no => e => { if (!q) return; const was = q; q = null; if (was.on) { if (this.ui.drag) this.drop(this.ui.drag, no); this.eat = performance.now(); } }; el.addEventListener('pointerup', up(false)); el.addEventListener('pointercancel', up(true));
+      let q = null; el.addEventListener('pointerdown', e => { if (e.isPrimary === false || e.button || !this.game) return; const c = make.pick(e); if (!c) return; q = { id: e.pointerId, c, p: this.pt(e), touch: e.pointerType !== 'mouse', el: e.target.closest('button') }; try { q.el.setPointerCapture(e.pointerId); } catch (x) {} });
+      el.addEventListener('pointermove', e => { if (!q || q.id !== e.pointerId) return; const p = this.pt(e); if (!q.on && Math.hypot(p.x - q.p.x, p.y - q.p.y) > (q.touch ? 15 : 12)) { const o = make.drag(q.c); if (!o) { q = null; return; } q.on = true; this.ui.drag = o; this.ui.plot = null; this.arm(null); if (this.slotKind === 'stall') this.slot(null); } if (q && q.on && this.ui.drag) this.dragTo(this.ui.drag, p, q.touch); });
+      const up = no => e => { if (!q || q.id !== e.pointerId) return; const was = q; q = null; if (was.on) { this.release(e, was.touch, no); this.eat = performance.now(); } }; el.addEventListener('pointerup', up(false)); el.addEventListener('pointercancel', up(true));
     };
     over(E.shelf, { pick: e => { const c = e.target.closest('.card'); return c && c.dataset.type !== 'claw' ? c.dataset.type : null; }, drag: t => { const g = this.game; if (g.hand) return null; if (g.coins < g.buildCost(t)) { this.poor(g.buildCost(t) - g.coins); return null; } return { k: 'build', type: t }; } });
     E.shelf.addEventListener('pointerover', e => { const c = e.pointerType === 'mouse' && e.target.closest('.card'); this.over1 = c && c.dataset.type !== 'claw' ? c.dataset.type : null; }); E.shelf.addEventListener('pointerleave', () => { this.over1 = null; });
@@ -277,14 +298,14 @@ class Battle {
     click(E.shelf, e => { const c = e.target.closest('.card'); if (c) this.tapCard(c.dataset.type, c); }); click(E.crack, () => this.armSpell('crack')); click(E.extra, () => this.armSpell('extra')); click(E.hero, () => this.skill()); click(E.bag, () => this.openBag()); click(E.boss, () => { if (this.boss) { this.snd.play('tap'); this.foeCard(this.boss.type); } }); click(E.start, () => this.start());
     click(E.peek, e => { const b = e.target.closest('[data-b]'); if (!b) return; if (b.dataset.b === 'off') { this.snd.play('back'); this.disarm(); } else if (b.dataset.b === 'bagx') { this.snd.play('back'); if (this.ui.arm) { this.pick = null; this.arm(null); this.slot('bag'); } else this.slot(null); } else if (b.dataset.b === 'buy') this.buyItem(this.pick, b); else if (b.dataset.b === 'use') this.useItem(this.pick); else if (b.dataset.b === 'put') this.build(this.ui.arm.type, this.ui.plot); else if (b.dataset.b === 'demo') { this.snd.play('tap'); this.app.stallInfo(this.look || this.ui.arm.type); } });
     click(E.slot, e => { const c = e.target.closest('[data-item]'); if (c) return this.tapItem(c.dataset.item); const b = e.target.closest('[data-b]'); if (b) this.slotAct(b.dataset.b, b); }); click(E.speed, () => this.setSpeed()); click(E.pause, () => { this.snd.play('tap'); this.app.pause(this); }); click(E.newfoe, () => { E.newfoe.hidden = true; this.newT = 0; }); click(E.tip, e => { if (e.target.closest('button')) this.tutOk(); });
-    H.addEventListener('pointerdown', e => { if (e.button || !this.game) return; this.tutTouch(); try { H.setPointerCapture(e.pointerId); } catch (x) {} const p = this.pt(e); d = { p, h: this.hit(p), touch: e.pointerType !== 'mouse' }; this.ui.ptr = { ...p, plot: d.h.plot, hover: !d.touch || !!(this.ui.arm && (this.ui.arm.k === 'build' || this.ui.arm.k === 'item')), t0: performance.now(), touch: d.touch }; });
+    H.addEventListener('pointerdown', e => { if (e.isPrimary === false || e.button || !this.game) return; this.tutTouch(); try { H.setPointerCapture(e.pointerId); } catch (x) {} const p = this.pt(e); d = { id: e.pointerId, p, h: this.hit(p), touch: e.pointerType !== 'mouse' }; this.ui.ptr = { ...p, plot: d.h.plot, hover: !d.touch || !!(this.ui.arm && (this.ui.arm.k === 'build' || this.ui.arm.k === 'item')), t0: performance.now(), touch: d.touch }; });
     H.addEventListener('pointermove', e => {
-      if (!this.game) return; const p = this.pt(e); if (!d) { const h = this.hit(p); this.ui.ptr = { ...p, plot: h.plot, hover: e.pointerType === 'mouse' }; H.style.cursor = h.plot || this.ui.arm ? 'pointer' : 'default'; return; }
+      if (!this.game || e.isPrimary === false || d && d.id !== e.pointerId) return; const p = this.pt(e); if (!d) { const h = this.hit(p); this.ui.ptr = { ...p, plot: h.plot, hover: e.pointerType === 'mouse' }; H.style.cursor = h.plot || this.ui.arm ? 'pointer' : 'default'; return; }
       if (!d.on && Math.hypot(p.x - d.p.x, p.y - d.p.y) > (d.touch ? 14 : 11)) { d.on = true; const a = this.ui.arm; if (a && a.k === 'hand' && !d.h.stall) this.ui.drag = { k: 'hand' }; else if (a && a.k === 'build') this.ui.drag = { k: 'build', type: a.type }; else if (d.h.stall && !(d.h.stall.tilt > 0) && !(a && a.k !== 'build')) { this.arm(null); if (this.slotKind) this.slot(null); this.ui.drag = { k: 'move', s: d.h.stall }; } }
       if (this.ui.drag) this.dragTo(this.ui.drag, p, d.touch); else this.ui.ptr = { ...p, plot: null };
     });
-    H.addEventListener('pointerup', e => { if (!d || !this.game) { d = null; return; } const q = d; d = null; if (this.ui.drag) this.drop(this.ui.drag); else this.tap(this.hit(q.on ? this.pt(e) : q.p), q.on ? this.pt(e) : q.p); if (q.touch) this.ui.ptr = null; });
-    H.addEventListener('pointercancel', () => { d = null; this.ui.drag = null; this.ui.ptr = null; }); H.addEventListener('pointerleave', () => { if (!d) this.ui.ptr = null; });
+    H.addEventListener('pointerup', e => { if (!d || d.id !== e.pointerId) return; const q = d; d = null; if (!this.game) return; if (this.ui.drag) this.release(e, q.touch); else this.tap(this.hit(q.on ? this.pt(e) : q.p), q.on ? this.pt(e) : q.p); if (q.touch) this.ui.ptr = null; });
+    H.addEventListener('pointercancel', e => { if (!d || d.id !== e.pointerId) return; d = null; this.ui.drag = null; this.ui.ptr = null; }); H.addEventListener('pointerleave', () => { if (!d) this.ui.ptr = null; });
     document.addEventListener('keydown', e => this.key(e));
   }
   tap(h, p) {
