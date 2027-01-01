@@ -662,3 +662,26 @@ input[type=range] { width: min(52%, 260px); height: 44px; margin: 0; accent-colo
   .shelf.many .card .ro { letter-spacing: -.5px; }
   .picks { grid-template-columns: repeat(2,minmax(0,1fr)); }
 }
+
+/* 開張時的推薦格與過關後的簽到 */
+.tip .suggest { min-height: 44px; padding: 5px 10px; gap: 6px; font-size: 16px; }
+.suggest span { display: inline-flex; align-items: center; gap: 2px; font-size: 14px; }
+.daycard { border-radius: 14px; overflow: hidden; color: var(--ink); background: #fff9e9; border: 2px solid #155745; }
+.dayline { display: flex; align-items: center; gap: 8px; padding: 8px 10px; }
+.dayline > div { flex: 1; min-width: 0; }
+.dayline b, .dayline small { display: block; }
+.dayline small { color: #60504d; line-height: 1.35; font-size: 14px; margin-top: 3px; }
+.dayline .btn { min-height: 44px; flex: none; padding-inline: 10px; font-size: 16px; }
+.daytask { background: #155745; color: #fff7da; padding: 6px 10px; font-size: 14px; line-height: 1.4; }
+.taskcount { display: inline-block; font-weight: 700; color: #155745; font-size: 14px; }
+.box .next { flex-wrap: wrap; }
+.box .daytip { margin-top: 4px; color: #155745; font-size: 15px; }
+@media (max-width: 375px) {
+  .tip:has(.suggest) > .ar { display: none; }
+  .tip .suggest { font-size: 15px; padding-inline: 7px; }
+  .dayline { gap: 5px; padding: 7px; }
+  .dayline .btn { padding-inline: 6px; font-size: 15px; }
+  .dayline b { font-size: 15px; }
+  .dayline small { font-size: 13px; }
+  .daytask { font-size: 13px; }
+}

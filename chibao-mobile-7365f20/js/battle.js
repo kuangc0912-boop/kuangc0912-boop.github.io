@@ -297,7 +297,11 @@ class Battle {
     const click = (el, fn) => el.addEventListener('click', e => { if (!this.game || performance.now() - (this.eat || -999) < 60) return; fn(e); });
     click(E.shelf, e => { const c = e.target.closest('.card'); if (c) this.tapCard(c.dataset.type, c); }); click(E.crack, () => this.armSpell('crack')); click(E.extra, () => this.armSpell('extra')); click(E.hero, () => this.skill()); click(E.bag, () => this.openBag()); click(E.boss, () => { if (this.boss) { this.snd.play('tap'); this.foeCard(this.boss.type); } }); click(E.start, () => this.start());
     click(E.peek, e => { const b = e.target.closest('[data-b]'); if (!b) return; if (b.dataset.b === 'off') { this.snd.play('back'); this.disarm(); } else if (b.dataset.b === 'bagx') { this.snd.play('back'); if (this.ui.arm) { this.pick = null; this.arm(null); this.slot('bag'); } else this.slot(null); } else if (b.dataset.b === 'buy') this.buyItem(this.pick, b); else if (b.dataset.b === 'use') this.useItem(this.pick); else if (b.dataset.b === 'put') this.build(this.ui.arm.type, this.ui.plot); else if (b.dataset.b === 'demo') { this.snd.play('tap'); this.app.stallInfo(this.look || this.ui.arm.type); } });
-    click(E.slot, e => { const c = e.target.closest('[data-item]'); if (c) return this.tapItem(c.dataset.item); const b = e.target.closest('[data-b]'); if (b) this.slotAct(b.dataset.b, b); }); click(E.speed, () => this.setSpeed()); click(E.pause, () => { this.snd.play('tap'); this.app.pause(this); }); click(E.newfoe, () => { E.newfoe.hidden = true; this.newT = 0; }); click(E.tip, e => { if (e.target.closest('button')) this.tutOk(); });
+    click(E.slot, e => { const c = e.target.closest('[data-item]'); if (c) return this.tapItem(c.dataset.item); const b = e.target.closest('[data-b]'); if (b) this.slotAct(b.dataset.b, b); }); click(E.speed, () => this.setSpeed()); click(E.pause, () => { this.snd.play('tap'); this.app.pause(this); }); click(E.newfoe, () => { E.newfoe.hidden = true; this.newT = 0; }); click(E.tip, e => {
+      const btn = e.target.closest('button'); if (!btn) return;
+      if (btn.dataset.recommend) return this.placeSuggested(btn.dataset.recommend);
+      if (this.step && this.step.ok) this.tutOk();
+    });
     H.addEventListener('pointerdown', e => { if (e.isPrimary === false || e.button || !this.game) return; this.tutTouch(); try { H.setPointerCapture(e.pointerId); } catch (x) {} const p = this.pt(e); d = { id: e.pointerId, p, h: this.hit(p), touch: e.pointerType !== 'mouse' }; this.ui.ptr = { ...p, plot: d.h.plot, hover: !d.touch || !!(this.ui.arm && (this.ui.arm.k === 'build' || this.ui.arm.k === 'item')), t0: performance.now(), touch: d.touch }; });
     H.addEventListener('pointermove', e => {
       if (!this.game || e.isPrimary === false || d && d.id !== e.pointerId) return; const p = this.pt(e); if (!d) { const h = this.hit(p); this.ui.ptr = { ...p, plot: h.plot, hover: e.pointerType === 'mouse' }; H.style.cursor = h.plot || this.ui.arm ? 'pointer' : 'default'; return; }
@@ -339,8 +343,22 @@ class Battle {
   }
 
   /* ───────── 教學：阿嬤的提示 ───────── */
+  /* 新手只在選定攤位後，才可一鍵放到畫面上指的那格。 */
+  suggestion(s) {
+    const g = this.game, a = this.ui.arm;
+    if (!g || !s || !s.n || s.n > 2 || this.mode.k !== 'stage' || g.stage.id !== '1-1' ||
+      g.wave || g.phase !== 'build' || g.stalls.length !== s.n - 1 || this.ui.drag || !a || a.k !== 'build' ||
+      g.coins < g.buildCost(a.type)) return null;
+    return this.ui.plot && !this.ui.plot.stall ? this.ui.plot : this.bestPlot(a.type);
+  }
+  placeSuggested(type) {
+    const p = this.suggestion(this.step);
+    if (!p || p !== this.ui.hint || p.stall || this.ui.arm.type !== type || this.paused || this.app.modalOpen || this.over) return;
+    if (this.build(type, p)) { this.tutOk(); this.keep(); }
+  }
   tutBegin() {
-    const L = TUT[this.mode.k === 'stage' ? this.game.stage.id : ''], done = this.save.tut; this.steps = L ? L.filter(s => !done[s.key || this.game.stage.id + s.id]) : []; if (this.game.wave > 1 || this.mode.replay) this.steps = this.steps.filter(s => s.late);
+    const L = TUT[this.mode.k === 'stage' ? this.game.stage.id : ''], done = this.save.tut; const retry = L && this.game.stage.id === '1-1' && !this.save.stars['1-1'] && !this.game.wave && !this.save.all;
+    this.steps = L ? L.filter(s => retry && s.n || !done[s.key || this.game.stage.id + s.id]) : []; if (this.game.wave > 1 || this.mode.replay) this.steps = this.steps.filter(s => s.late);
     this.step = null; if (this.game.forks.length) this.steps.push(...FORK.filter(s => !done[s.key])); this.steps.push(...FIRST.filter(s => !done[s.key]));
   }
   tutTick(dt) {
@@ -349,13 +367,17 @@ class Battle {
     this.step = s; this.stepT = 0; this.said = ''; E.newfoe.hidden = true; this.newT = 0; this.say(s); E.tip.hidden = false; E.tip.classList.toggle('lead', !!s.n);
   }
   /* 提示的字會跟著玩家做到哪裡而變 */
-  say(s) { const t = typeof s.text === 'function' ? s.text(this) : s.text; if (!t || t === this.said) return; this.said = t; const E = this.el.tip; E.innerHTML = `${art('bust:ama', 46)}<p>${s.n ? `<span class="tag">${s.n}／3</span> ` : ''}${t}</p>${s.ok ? '<button class="btn sm paper">好</button>' : ''}`; NM.paintArt(E); }
+  say(s) {
+    const p = s.n && this.suggestion(s), t = p ? '點發亮的格子' : typeof s.text === 'function' ? s.text(this) : s.text;
+    const type = p && this.ui.arm.type, key = p ? t + type + this.game.buildCost(type) : t;
+    if (!t || key === this.said) return;
+    this.said = key; const E = this.el.tip; E.innerHTML = `${art('bust:ama', 46)}<p>${s.n ? `<span class="tag">${s.n}／3</span> ` : ''}${t}</p>${p ? `<button class="btn sm sun suggest" data-recommend="${type}" aria-label="把${STALLS[type].name}擺在提示格，花費${this.game.buildCost(type)}元">擺這格 <span>${money(this.game.buildCost(type))}</span></button>` : s.ok ? '<button class="btn sm paper">好</button>' : ''}`; NM.paintArt(E); }
   tutMark(s) { this.steps = this.steps.filter(q => q !== s); this.save.tut[s.key || this.game.stage.id + s.id] = 1; NM.Save.soon(); }
   tutOk() { if (!this.step) return; this.tutMark(this.step); this.step = null; this.tutWait = .5; this.el.tip.hidden = true; this.el.tip.classList.remove('up', 'off'); this.finger(false); this.ui.hint = null; }
   tutTouch() { if (this.step && this.step.ok && this.stepT > 3.5) this.tutOk(); }
   finger(on, box) { this.el.hand.toggleAttribute('hidden', !on); const s = this.el.spot; s.hidden = !on || !box; if (on && box) { s.style.left = box[0] - 5 + 'px'; s.style.top = box[1] - 5 + 'px'; s.style.width = box[2] + 10 + 'px'; s.style.height = box[3] + 10 + 'px'; } } /* SVG 沒有 hidden 屬性，要用 attribute */
   point(s) {
-    const h = this.el.hand, at = s.at && s.at(this), T = this.el.tip; T.classList.toggle('off', !!(this.ui.drag && this.ui.drag.on || this.slotKind === 'bag')); T.classList.toggle('up', !!(at && (at.plot ? at.plot.y : at.y) > 4.6)); this.ui.hint = null; let x, y, box = null; if (!at || this.app.modalOpen || this.ui.drag) return this.finger(false);
+    const h = this.el.hand, target = s.n && this.suggestion(s), at = target ? { plot: target } : s.at && s.at(this), T = this.el.tip; T.classList.toggle('off', !!(this.ui.drag && this.ui.drag.on || this.slotKind === 'bag')); T.classList.toggle('up', !!(at && (at.plot ? at.plot.y : at.y) > 4.6)); this.ui.hint = null; let x, y, box = null; if (!at || this.app.modalOpen || this.ui.drag) return this.finger(false);
     if (at.plot) { this.ui.hint = at.plot; x = this.view.px(at.plot.x); y = this.view.py(at.plot.y); } else if (at.x !== undefined) { x = this.view.px(at.x); y = this.view.py(at.y); } else { const el = typeof at === 'string' ? this.root.querySelector(at) : at; if (!el || !el.offsetParent) return this.finger(false); const r = el.getBoundingClientRect(), o = this.app.root.getBoundingClientRect(); const card = this.view.phone && el.classList.contains('card'); x = r.left - o.left + r.width * (card ? .72 : .5); y = r.top - o.top + r.height * (card ? .36 : .6); if (s.n || s.box) box = [r.left - o.left, r.top - o.top, r.width, r.height]; }
     this.finger(true, box); h.style.left = x + 'px'; h.style.top = y + 'px';
   }
@@ -365,13 +387,14 @@ class Battle {
 const QUEST = { upgrade: 'up', skill: 'skill', crack: 'crack', claw: 'claw', react: 'react' };
 /* 帶玩前兩步的字：還沒選攤位、選好了、正在拖，各講一句 */
 const put = (t, first) => b => b.ui.drag && b.ui.drag.on ? '拖到<b>發亮的格子</b>再放開。' : b.ui.arm && b.ui.arm.k === 'build' ? '點<b>發亮的格子</b>。' : first;
+const second = b => b.game.stalls[0]?.type === 'cutlet' || b.game.coins < b.game.buildCost('cutlet') ? 'boba' : 'cutlet';
 const place = t => b => b.ui.arm && b.ui.arm.k === 'build' ? { plot: b.bestPlot(b.ui.arm.type) } : `[data-type=${t}]`;
 /* when = 何時出現；at = 手指指哪裡；done = 自動完成條件；ok = 有「好」按鈕 */
 const TUT = {
   /* 字越少越好：一次只講一件事，能用手指指的就不寫。阿嬤、鞭炮、夾夾樂到後面兩關再教。key：沿用以前的記號，學過的人不會再看一次 */
   '1-1': [
     { id: 'a', n: 1, text: put('boba', '點一下<b>珍奶</b>。'), at: place('boba'), done: b => b.game.stalls.length > 0 || b.game.wave > 0 },
-    { id: 'b', n: 2, text: put('cutlet', '再點<b>雞排</b>。'), at: place('cutlet'), done: b => b.game.stalls.length > 1 || b.game.wave > 0 },
+    { id: 'b', n: 2, text: b => { const t = second(b); return put(t, t === 'cutlet' ? '再點<b>雞排</b>。' : '再點<b>珍奶</b>。')(b); }, at: b => place(second(b))(b), done: b => b.game.stalls.length > 1 || b.game.wave > 0 || b.game.coins < b.game.buildCost('boba') },
     { id: 'c', n: 3, text: '按<b>開始</b>，妖怪就來了。', at: () => '#bStart', done: b => b.game.wave > 0 },
     { id: 'd', text: '<b>條滿了</b>就吃飽了，會付錢。<br>沒吃飽會<b>偷供品</b>！', when: b => b.game.foes.some(f => f.y > 1.6), ok: 1, done: b => b.game.wave > 1 || b.game.wave === 1 && b.game.phase === 'build' },
     { id: 'h', text: '按<b>開始</b>，換下一波。', when: b => b.game.wave === 1 && b.game.phase === 'build', at: () => '#bStart', done: b => b.game.wave > 1 },
