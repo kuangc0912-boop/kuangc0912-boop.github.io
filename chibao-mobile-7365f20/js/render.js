@@ -40,7 +40,12 @@ class View {
     this.ways = null; this.wayKey = ''; this.wayT = 0; this.glow = {}; this.toks = new Map(); this.tokA = 0; this.runs = []; this.flow = 0; this.openT = 99; this.air = []; this.hops = []; this.mist = null; this.blown = 0;
   }
   setGame(game) {
-    this.reset(); this.game = game; this.world = WORLD[game.stage.world]; this.makeDecor(); this.makeLanes(); if (this.W > 1) this.paint();
+    this.reset(); this.game = game; this.world = WORLD[game.stage.world];
+    /* 入口與上排格子多的一側留給玩家，同一張地圖不跳邊。 */
+    const busy = side => game.spawns.reduce((n, e) => n + (e.ys[0] < 1.7 && (e.xs[0] < 4) === side ? 8 : 0), 0)
+      + game.plots.filter(p => p.y < 1.1 && (p.x < 4) === side).length;
+    this.comboRight = busy(true) > busy(false);
+    this.makeDecor(); this.makeLanes(); if (this.W > 1) this.paint();
     const w = game.stage.world; for (let i = 0; i < 12; i++) this.motes.push({ x: Math.random() * 8, y: Math.random() * 10, p: Math.random() * 6, v: .5 + Math.random(), w });
     this.warm();
   }
@@ -224,7 +229,7 @@ class View {
     for (let i = 0; i < n && this.parts.length < 280; i++) { const a = o.a !== undefined ? o.a + (Math.random() - .5) * (o.fan || 1) : Math.random() * TAU, v = (o.v || 2) * (.4 + Math.random() * .8); this.parts.push({ x: x + (Math.random() - .5) * (o.w || .1), y: y + (Math.random() - .5) * (o.w || .1), vx: Math.cos(a) * v, vy: Math.sin(a) * v - (o.up || 0), g: o.g ?? 5, t: 0, life: (o.life || .5) * (.7 + Math.random() * .6), r: (o.r || .06) * (.6 + Math.random() * .8), c: cs[(Math.random() * cs.length) | 0], k: o.k || 'dot', a: Math.random() * 6, w: (Math.random() - .5) * 12 }); }
   }
   ring(x, y, r, c, o = {}) { this.rings.push({ x, y, r, c, t: 0, life: o.life || .4, w: o.w || .09, fill: o.fill, r0: o.r0 || .15 }); }
-  text(str, x, y, o = {}) { if (this.texts.length > 40) this.texts.shift(); const size = Math.round((o.size || .3) * this.S); this.texts.push({ s: this.label(str, Math.max(11, size), o.c || CREAM, o.line), x, y, t: 0, life: o.life || .9, up: o.up ?? .7, pop: o.pop, icon: o.icon }); }
+  text(str, x, y, o = {}) { if (this.texts.length > 40) this.texts.shift(); const size = Math.round((o.size || .3) * this.S); this.texts.push({ s: this.label(str, Math.max(11, size), o.c || CREAM, o.line), x, y, t: 0, life: o.life || .9, up: o.up ?? .7, pop: o.pop, icon: o.icon, tasteId: o.tasteId }); }
   star(x, y, s, o = {}) { this.bursts.push({ x, y, s, t: 0, life: o.life || .22, a: Math.random() * 6, c: o.c || SUN, c2: o.c2 || '#fff7d0' }); }
   kick(n) { if (this.fx) this.shake = Math.min(9, Math.max(this.shake, n)); }
 
@@ -241,15 +246,26 @@ class View {
       case 'sell': this.burst(e.x, e.y, 12, { c: [SUN, '#fff0b0'], v: 3, up: 2, r: .09, life: .7 }); this.text('+' + e.n, e.x, e.y - .3, { c: SUN, icon: 'coin' }); break;
       case 'guard': this.burst(e.f.x, e.f.y - .5, e.left ? 3 : 10, { c: ['#ffe27a', '#e2b23c'], k: 'sq', v: 2.4, life: .6 }); if (!e.left) this.text('符掉了！', e.f.x, e.f.y - .9, { size: .26, c: '#ffe27a' }); break;
       case 'pop': this.ring(e.f.x, e.f.y - .2, .7, '#bff0ff', { life: .3 }); this.burst(e.f.x, e.f.y - .2, 8, { c: '#dff8ff', v: 3, life: .4 }); break;
-      case 'bite': if (e.quiet) break; e.f._fl = e.fl; if (L.ok('b' + e.f.id, T, .07)) this.burst(e.f.x, e.f.y - .22, e.love ? 4 : 2, { c: [flc(e.fl), '#fff4de'], v: 1.8, up: 1, r: .055, life: .4 }); if (e.love && !(e.f.burp > 0) && L.ok('love' + e.f.id, T, 1.1)) this.text('愛吃！', e.f.x + (e.f.boss ? e.f.x > 5.5 ? -1.05 : 1.05 : .1), e.f.y - .75, { size: .23, c: flc(e.fl), life: .6, up: .4 }); if (e.big && L.ok('big', T, .05)) this.star(e.f.x, e.f.y - .2, .7); break;
+      case 'bite': {
+        if (e.quiet) break;
+        const f = e.f, c = flc(e.fl), match = e.fl && (f.def.picky ? f.crave : f.love) === e.fl;
+        f._fl = e.fl;
+        if (L.ok('b' + f.id, T, .07)) this.burst(f.x, f.y - .22, match ? 4 : 2, { c: [c, '#fff4de'], k: match ? 'star' : 'dot', v: 1.8, up: 1, r: match ? .08 : .055, life: .4 });
+        if (match && this.fx && !this.plain && L.ok('taste', T, .1)) this.ring(f.x, f.y - (f.boss ? .6 : .28), f.boss ? 1.03 : .64, c, { life: .25, w: .075, r0: .31 });
+        if (match && !f.gone && !(f.burp > 0) && L.ok('love' + f.id, T, 1.1) && L.ok('tasteWord', T, .36)) this.text('愛吃！', f.x + (f.x > 4 ? -1 : 1) * (f.boss ? 1.05 : .55), f.y - .75, { size: .28, c, life: .6, up: .4, tasteId: f.id });
+        if (e.big && L.ok('big', T, .05)) this.star(f.x, f.y - .2, .7);
+        break;
+      }
       case 'react': this.onReact(e); break;
       case 'tip': this.text('+' + e.n, e.x, e.y - .5, { c: SUN, size: .27, icon: 'coin' }); break;
       case 'freeze': this.burst(e.f.x, e.f.y - .2, 7, { c: ['#dff8ff', '#8fd3ee'], k: 'shard', v: 2.4, life: .5, r: .09 }); break;
       case 'fed': {
-        this.ghosts.push({ type: e.type, x: e.x, y: e.y, t: 0, life: e.boss ? 2.4 : .95 + Math.random() * .25, boss: e.boss, sw: Math.random() * 6, dir: Math.random() < .5 ? -1 : 1 }); this.burst(e.x, e.y - .2, e.boss ? 40 : 5, { c: e.boss ? [SUN, RED, '#fff', '#3bb79a', '#ff9dbd'] : [SUN, '#fff4de'], k: e.boss ? 'sq' : 'dot', v: e.boss ? 5 : 2, up: 1.5, life: e.boss ? 1.4 : .5, r: e.boss ? .1 : .06 });
-        if (e.n) this.text('+' + e.n, e.x, e.y - .55, { c: SUN, size: e.boss ? .46 : .27, icon: 'coin', life: e.boss ? 1.6 : .75 }); if (e.boss) { this.kick(8); this.ring(e.x, e.y, 3.2, SUN, { life: .8, w: .16 }); this.text('嗝～～～', e.x, e.y - 1.5, { size: .6, life: 1.8, pop: 1 }); } else if (!this.plain && (e.type === 'fat' || (e.type !== 'ppr' && L.ok('burp', T, 1.6)))) this.text('嗝～', e.x + .35, e.y - .95, { size: .24, life: .8 }); break;
+        /* 剛好餵飽時，讓愛心取代同一隻妖怪先前的口味提示。 */
+        if (e.f) for (let i = this.texts.length - 1; i >= 0; i--) if (this.texts[i].tasteId === e.f.id) this.texts.splice(i, 1);
+        this.ghosts.push({ type: e.type, x: e.x, y: e.y, t: 0, loved: e.loved && this.fx && !this.plain && (e.boss || L.ok('heart', T, .18)), life: e.boss ? 2.4 : .95 + Math.random() * .25, boss: e.boss, sw: Math.random() * 6, dir: Math.random() < .5 ? -1 : 1 }); this.burst(e.x, e.y - .2, e.boss ? 40 : 5, { c: e.boss ? [SUN, RED, '#fff', '#3bb79a', '#ff9dbd'] : [SUN, '#fff4de'], k: e.boss ? 'sq' : 'dot', v: e.boss ? 5 : 2, up: 1.5, life: e.boss ? 1.4 : .5, r: e.boss ? .1 : .06 });
+        if (e.n) this.text('+' + e.n, e.x + (e.x > 4 ? -.68 : .68), e.y - .32, { c: SUN, size: e.boss ? .46 : .27, icon: 'coin', life: e.boss ? 1.6 : .75 }); if (e.boss) { this.kick(8); this.ring(e.x, e.y, 3.2, SUN, { life: .8, w: .16 }); this.text('嗝～～～', e.x, e.y - 1.5, { size: .6, life: 1.8, pop: 1 }); } else if (!this.plain && !e.loved && (e.type === 'fat' || (e.type !== 'ppr' && L.ok('burp', T, 1.6)))) this.text('嗝～', e.x + .35, e.y - .95, { size: .24, life: .8 }); break;
       }
-      case 'combo': this.text(`連續餵飽 ${e.n} 隻！`, e.x, e.y - 1.1, { size: .4, c: '#fff', line: RED, life: 1.3, pop: 1 }); this.text('+' + e.coin, e.x, e.y - .6, { c: SUN, icon: 'coin', life: 1.2 }); break;
+      case 'combo': this.text('+' + e.coin, e.x, e.y - 1.35, { c: SUN, size: .37, icon: 'coin', life: 1.2, pop: 1 }); break;
       case 'burp': this.ring(e.x, e.y, 1.15, '#a6d43e', { life: .4, fill: 'rgba(150,200,50,.28)', w: .12 }); this.burst(e.x, e.y, 8, { c: ['#a6d43e', '#d6ee8a'], k: 'puff', v: 2, g: -1, r: .13, life: .6 }); break;
       case 'twin': this.text('買一送一', e.s.x, e.s.y - 1, { size: .22, life: .6, c: '#d8c1ff' }); break;
       case 'aura': if (e.s.type === 'stinky') { if (L.ok('st' + e.s.id, T, .55)) this.ring(e.s.x, e.s.y, e.s.st.range, '#9ccc3c', { life: .9, w: .07, fill: 'rgba(156,204,60,.10)' }); } else this.burst(e.s.x, e.s.y - .2, 6, { c: ['#fff', '#cdf1ff'], w: e.s.st.range * 1.8, v: .6, g: 1.4, life: .9, r: .06 }); break;
@@ -336,7 +352,7 @@ class View {
     for (const e of G.spawns) list.push(e.ys[0] < 0 ? .94 : e.ys[0] + .1, 5, e);
     const n = list.length / 3, idx = this._idx || (this._idx = []); idx.length = 0; for (let i = 0; i < n; i++) idx.push(i); idx.sort((a, b) => list[a * 3] - list[b * 3]);
     for (const i of idx) { const o = list[i * 3 + 2]; switch (list[i * 3 + 1]) { case 0: this.blit(this.decorSprite(o.name, o.v), this.px(o.x), this.py(o.y), o.s * o.flip, o.s, o.name === 'wisp' ? Math.sin(t * 2 + o.x) * .1 : 0); break; case 1: this.drawStall(o, t); break; case 2: this.drawFoe(o, t); break; case 3: this.drawHero(o, t); break; case 4: this.drawTable(); break; case 5: this.drawGate(o); break; case 6: this.drawProp(o, t, ui); break; case 7: this.drawTrain(o); break; case 8: this.blit(this.decorSprite('onsen', 0), this.px(o.x), this.py(o.y + .2)); } }
-    this.base(); for (const h of G.shots) this.drawShot(h); this.base(); this.drawFog(dt, t, ui); this.drawRain(dt, t); this.plotMarks(ui); this.drawSigns(dt, t); this.drawTags(t); this.drawFx(dt); if (this.fx) this.drawMotes(dt, t); this.drawAim(t, ui);
+    this.base(); for (const h of G.shots) this.drawShot(h); this.base(); this.drawFog(dt, t, ui); this.drawRain(dt, t); this.plotMarks(ui); this.drawSigns(dt, t); this.drawTags(t); this.drawFx(dt); if (this.fx) this.drawMotes(dt, t); this.drawCombo(ui); this.drawAim(t, ui);
     if (this.flash > 0) { this.flash = Math.max(0, this.flash - dt * 2.4); g.setTransform(this.dpr, 0, 0, this.dpr, 0, 0); const v = g.createRadialGradient(this.W / 2, this.H / 2, Math.min(this.W, this.H) * .3, this.W / 2, this.H / 2, Math.max(this.W, this.H) * .7); v.addColorStop(0, 'rgba(229,40,40,0)'); v.addColorStop(1, `rgba(229,40,40,${this.flash * .55})`); g.fillStyle = v; g.fillRect(0, 0, this.W, this.H); }
   }
   /* 陣雨：下大雨時畫斜斜的雨絲，停了慢慢淡掉 */
@@ -575,6 +591,29 @@ class View {
     if (h.k === 'skewer') { rot = h.a; k = 1.05; g.strokeStyle = 'rgba(255,220,226,.6)'; g.lineWidth = S * .08; g.lineCap = 'round'; g.beginPath(); g.moveTo(x, y); g.lineTo(x - h.dx * S * .8, y - h.dy * S * .8); g.stroke(); }
     this.blit(s, x, y, k, k, rot); this.base();
   }
+  /* 只用遊戲的連續餵飽計時，暫停和加速時同步。擺攤時讓出棋盤。 */
+  drawCombo(ui) {
+    const G = this.game;
+    if (G.combo < 3 || !(G.comboT > 0) || this.plain || ui.drag || ui.arm || ui.sel) return;
+    const g = this.g, gold = G.combo >= 10, ink = gold ? '#852226' : '#25303f', color = gold ? SUN : '#8bf1c9';
+    const size = clamp(Math.round(this.S * .29), 12, 18), label = this.label(`連續餵飽 ${G.combo} 隻`, size, '#fff9df', ink);
+    const w = label.w + 14, h = size * 2.1, edge = Math.max(6, this.ox + 5), left = this.comboRight ? this.W - edge - w : edge, top = this.oy + 5;
+    const time = clamp(G.comboT / 1.5, 0, 1);
+    g.save(); g.setTransform(this.dpr, 0, 0, this.dpr, left * this.dpr, top * this.dpr);
+    g.globalAlpha = this.fx ? Math.min(1, time * 7) : 1;
+    g.beginPath(); if (g.roundRect) g.roundRect(0, 0, w, h, 8); else g.rect(0, 0, w, h);
+    g.fillStyle = ink; g.fill(); g.lineWidth = 1.6; g.strokeStyle = color; g.stroke();
+    g.drawImage(label.c, 7, (h - label.h) / 2 - 2, label.w, label.h);
+    g.fillStyle = '#ffffff40'; g.fillRect(8, h - 6, w - 16, 3);
+    g.fillStyle = color; g.fillRect(8, h - 6, (w - 16) * time, 3); g.restore();
+  }
+  happyHeart() {
+    return this.sprite('fedHeart', 32, 32, 16, 16, g => {
+      g.beginPath(); g.moveTo(0, 12); g.bezierCurveTo(-25, -4, -8, -18, 0, -8); g.bezierCurveTo(8, -18, 25, -4, 0, 12);
+      g.fillStyle = '#ff536b'; g.fill(); g.strokeStyle = '#fff5db'; g.lineWidth = 3; g.stroke();
+      g.fillStyle = 'white'; g.beginPath(); g.arc(-6, -5, 2.5, 0, TAU); g.fill();
+    }, 1.6);
+  }
   drawFx(dt) {
     const g = this.g, S = this.S;
     /* 吃飽飄走的妖怪 */
@@ -582,6 +621,10 @@ class View {
       o.t += dt; const k = o.t / o.life; if (k >= 1) continue; this.ghosts[j++] = o;
       if (o.eat) { const x = lerp(o.x, o.eat.x, k * k), y = lerp(o.y, o.eat.y - .5, k * k), z = 1 - .8 * k; this.blit(this.foeSprite(o.type, 0, 0), this.px(x), this.py(y + .2), z, z, k * 7); continue; }
       const rise = o.boss ? k * k * 3.4 : k * 1.35 + k * k * .6, x = o.x + Math.sin(o.t * 5 + o.sw) * .12 * k * 2, y = o.y - rise, pop = o.t < .16 ? 1 + .25 * Math.sin(o.t / .16 * Math.PI) : 1, a = k > .7 ? (1 - k) / .3 : 1; this.blit(this.foeSprite(o.type, 2, 0), this.px(x), this.py(y + .2), 1.32 * pop, 1.12 * pop, Math.sin(o.t * 4 + o.sw) * .16, a);
+      if (o.loved && this.fx && k < .65) {
+        const side = o.x > 4 ? 1 : -1, z = .9 + .22 * Math.sin(Math.min(1, k * 4) * Math.PI);
+        this.blit(this.happyHeart(), clamp(this.px(x + side * (o.boss ? .9 : .51)), S * .26, this.W - S * .26), Math.max(this.oy + S * .26, this.py(y - (o.boss ? 1.25 : .65) - k * .55)), z, z, side * .19, Math.min(1, (.65 - k) * 5));
+      }
     } this.ghosts.length = j;
     j = 0; for (const o of this.hops) { o.t += dt; const k = o.t / o.life; if (k >= 1 || o.f.gone) continue; this.hops[j++] = o; const q = k * k * (3 - 2 * k), x = lerp(o.x, o.f.x, q), y = lerp(o.y, o.f.y, q), h = Math.sin(k * Math.PI) * (.9 + Math.hypot(o.x1 - o.x, o.y1 - o.y) * .13); this.blit(this.foeSprite(o.type, 1, 0), this.px(x), this.py(y + .2 - h), 1, 1, k * TAU * (o.x1 < o.x ? -1 : 1)); } this.hops.length = j; this.base();
     j = 0; for (const r of this.rings) { r.t += dt; const k = r.t / r.life; if (k >= 1) continue; this.rings[j++] = r; const e = 1 - (1 - k) * (1 - k), R = lerp(r.r0, r.r, e) * S; g.globalAlpha = 1 - k; g.beginPath(); g.arc(this.px(r.x), this.py(r.y), R, 0, TAU); if (r.fill) { g.fillStyle = r.fill; g.fill(); } g.lineWidth = r.w * S * (1 - k * .6); g.strokeStyle = r.c; g.stroke(); } this.rings.length = j; g.globalAlpha = 1;
