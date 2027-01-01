@@ -34,7 +34,7 @@ class Battle {
   /* ───────── 開場 ───────── */
   begin(mode, opts, saved) {
     this.mode = mode; const g = this.game = saved ? NM.Game.load(saved) : new NM.Game(opts); this.ui = {}; this.acc = 0; this.paused = false; this.over = false; this.hv = {}; this.slotKind = null; this.leaks = {}; this.revived = !!mode.revived; this.adRoll = false; this.banked = mode.banked | 0; this.foeQ = []; this.used = {}; this.boss = null; this.tut = null; this.newT = 0; this.cg = 0; this.clawWait = false; this.claw = null; this.look = this.peekKey = this.over1 = null; this.low = false; this.went = null; this.wayDirty = true; this.leadK = ''; this.pick = null; this.el.bag.hidden = !this.bagOn(); this.root.classList.toggle('hasbag', this.bagOn()); this.root.classList.toggle('hasboss', g.endless || g.stage.waves.some(w => NM.parseWave(w, g.stage.spawns).some(u => FOES[u.type].boss)));
-    this.speed = Math.min(this.save.set.speed || 1, this.maxSpeed()); this.view.fx = this.app.fx(); this.view.skin = this.save.skin; this.view.labels.clear(); this.layout(); this.view.setGame(g); this.shelf(); this.slot(null); this.heroBtn(); NM.paintArt(this.root);
+    this.speed = Math.min(this.save.set.speed || 1, this.maxSpeed()); this.view.festival = mode.k === 'festival'; this.view.fx = this.app.fx(); this.view.skin = this.save.skin; this.view.labels.clear(); this.layout(); this.view.setGame(g); this.shelf(); this.slot(null); this.heroBtn(); NM.paintArt(this.root);
     this.el.boss.hidden = this.el.newfoe.hidden = this.el.tip.hidden = true; this.finger(false); this.el.banner.innerHTML = ''; this.el.speed.textContent = this.speed + '×'; this.scene(); this.app.root.classList.toggle('first', mode.k === 'stage' && g.stage.id === '1-1' && !g.opts.was && !this.save.stars['1-1'] && !this.save.all); this.tutBegin(); if (g.offer) this.cards(); else if (g.forks.length && !this.save.tut.fork) this.app.forkInfo(this.forkN()); if (!saved) this.keep();
   }
   end() { this.bank(); this.game = null; this.snd.scene('menu', 0); }
@@ -160,7 +160,7 @@ class Battle {
   /* 這一格好不好：餵得到多長的路、跟旁邊的攤位有什麼組合 */
   where(q) {
     const g = this.game, P = q.plot; if (!P) return '<span>移到發亮的格子上，再放開手指。</span>'; if (q.self && P === q.self.plot) return '<span>現在就擺在這裡。</span>';
-    if (P.stall && P.stall !== q.self) { if (q.k === 'move') { const k = g.dropKind(q.self, P.c, P.r); return k === 'merge' ? `<b>兩台合併，升一級！</b>` : `<span>跟${P.stall.def.name}互換位置。</span>`; } if (q.k === 'hand' && P.stall.type === q.type && P.stall.lv === q.lv) return '<b>疊上去合併，升一級！</b>'; return '<span>這格已經有攤位了。</span>'; }
+    if (P.stall && P.stall !== q.self) { if (q.k === 'move') { const k = g.dropKind(q.self, P.c, P.r); return k === 'merge' ? `<b>兩台合併，升一級！</b>` : `<span>跟${P.stall.def.name}互換位置。</span>`; } if (q.k === 'hand' && q.lv < g.cap && P.stall.type === q.type && P.stall.lv === q.lv) return '<b>疊上去合併，升一級！</b>'; return '<span>這格已經有攤位了。</span>'; }
     const w = g.scout(q.type, P, q), n = Math.max(1, Math.round(w.v)), d = STALLS[q.type], sup = d.kind === 'support', sw = g.sway(q.type, P, q).sort((a, b) => Math.abs(b.more) - Math.abs(a.more) || !!a.fl - !!b.fl)[0], who = !sw ? '' : !sup ? `愛吃${FL[d.fl].name}的妖怪` : sw.fl ? '有些妖怪' : '所有妖怪', far = sw && sw.more > .5, star = [0, 1, 2].map(i => art('icon:star' + (i < w.grade ? '' : ':1'), 17)).join('');
     const say = far ? `${who}會改走這條路，多走 ${Math.round(sw.more)} 格` : w.dead ? '這條路沒有妖怪走，擺這裡沒用' : sup ? w.v ? `旁邊有 ${w.v} 台攤位會變快` : '旁邊沒有攤位，擺這裡沒用' : w.grade === 3 ? `好位置，餵得到 ${n} 格路` : w.grade === 2 ? `還可以，餵得到 ${n} 格路` : w.grade === 1 ? `不太好，只餵得到 ${n} 格路` : '離路太遠，餵不到妖怪';
     return `${w.grade || !far ? `<span class="str">${star}</span>` : ''}<b>${say}</b>${sw && sw.more < -.5 ? `<span class="mate no">${who}會改走近路，少走 ${Math.round(-sw.more)} 格</span>` : ''}${w.mates.map(m => { const [x, y] = m.key.split('+'); return `<span class="mate">${fl(x, 16)}${fl(y, 16)}跟${m.s.def.short}一起餵：${REACTIONS[m.key].fx}</span>`; }).join('')}${w.help ? `<span class="mate">旁邊有叫賣攤：快 ${Math.round(w.help * 100)}%</span>` : ''}`;
@@ -173,7 +173,7 @@ class Battle {
       const q = this.ui.sel, d = q.def, sp = q.spec >= 0 ? d.spec[q.spec] : null, up = g.upCost(q), three = q.lv === 3;
       s.innerHTML = `<div class="ins"><div class="ins-h">${art(`stall:${q.type}:${q.lv}:${q.spec}:${this.save.skin}`, 38, 44)}<div class="tx"><b>${sp ? sp.name : d.name}</b> <span class="tag s">${q.lv} 級</span> ${d.fl ? fl(d.fl, 20) : ''}<div class="st" id="insSt"></div></div><button class="x" data-b="close" aria-label="關閉">${X}</button></div>`
         + (three ? `<div class="pick2">${d.spec.map((o, i) => `<button class="btn paper sm" data-b="spec${i}"><b>${o.name}</b><small>${NM.cl(o.desc)}</small><span class="c">${q.freeSpec ? '免費！' : money(up)}</span></button>`).join('')}</div>` : `<div class="st how">${sp ? sp.desc : d.hows[q.lv - 1]}</div>`)
-        + `<div class="ins-b">${d.kind === 'support' || d.kind === 'lay' || q.st.kind === 'aura' ? '' : `<button class="btn paper sm" data-b="mode">先餵${MODE[q.mode]}</button>`}<button class="btn paper sm" data-b="sell">賣掉 +${g.sellValue(q)}</button>${q.lv < 3 ? `<button class="btn sm jade up" data-b="up">升級 ${money(up)}</button>` : ''}</div></div>`;
+        + `<div class="ins-b">${d.kind === 'support' || d.kind === 'lay' || q.st.kind === 'aura' ? '' : `<button class="btn paper sm" data-b="mode">先餵${MODE[q.mode]}</button>`}<button class="btn paper sm" data-b="sell">賣掉 +${g.sellValue(q)}</button>${q.lv < Math.min(3, g.cap) ? `<button class="btn sm jade up" data-b="up">升級 ${money(up)}</button>` : g.stage.cap ? `<b>這關最多 ${g.cap} 級</b>` : ''}</div></div>`;
       this.slotStats();
     } else if (kind === 'bag') {
       s.innerHTML = `<div class="items">${NM.ITEM_ORDER.map((id, i) => { const I = ITEMS[id], n = this.save.bag[id] | 0; return `<button class="card${this.pick === id ? ' on' : ''}${g.bag > 0 ? '' : ' poor'}" data-item="${id}" aria-label="${I.name}，${n ? `有 ${n} 個` : `${I.price} 枚代幣`}。${I.how}" title="${I.how}（按 ${i + 1}）"><span class="pic">${art('icon:' + id, 38)}</span><span class="nm">${I.name}</span><span class="ro">${I.role}</span><span class="pr${n ? ' own' : ''}">${n ? `有 ${n} 個` : token(I.price)}</span></button>`; }).join('')}</div>`;
@@ -181,13 +181,13 @@ class Battle {
       const p = this.ui.prop, D = p.def; s.innerHTML = `<div class="ins"><div class="ins-h">${art('icon:' + p.k, 44)}<div class="tx"><b>${D.name}</b><div class="st how">${D.how}</div></div><button class="x" data-b="close" aria-label="關閉">${X}</button></div><div class="ins-b" id="propB"></div></div>`; this.propK = ''; this.propBtn();
     } else if (kind === 'claw') {
       const o = g.clawOdds(), cost = g.clawCost(); s.innerHTML = `<div class="ins"><div class="cwrap"><canvas id="clawCv" style="width:88px;height:72px;flex:none" aria-hidden="true"></canvas><div class="tx"><div class="hd"><b>隨機拿一台攤位</b><button class="x" data-b="close" aria-label="關閉">${X}</button></div><div class="odds">${o.map((v, i) => `<span>${i + 1} 級 ${Math.round(v * 100)}%</span>`).join('')}</div></div></div><div class="ins-b"><button class="btn sm sun up" data-b="grab">夾！${money(cost)}</button></div></div>`; this.claw = new NM.ClawAnim($('clawCv'));
-    } else if (kind === 'hand') { const h = g.hand; s.innerHTML = `<div class="ins"><div class="cwrap">${art(`stall:${h.type}:${h.lv}:-1:${this.save.skin}`, 60, 72)}<div class="tx"><b>${h.lv} 級${STALLS[h.type].name}</b><br>${STALLS[h.type].hows[Math.min(h.lv, 3) - 1]}</div><button class="btn paper sm" data-b="dump">賣掉 +${Math.floor(h.invest * .7)}</button></div><div class="st how">點格子放下去。疊在一樣的攤位上，會升一級。</div></div>`; }
+    } else if (kind === 'hand') { const h = g.hand; s.innerHTML = `<div class="ins"><div class="cwrap">${art(`stall:${h.type}:${h.lv}:-1:${this.save.skin}`, 60, 72)}<div class="tx"><b>${h.lv} 級${STALLS[h.type].name}</b><br>${STALLS[h.type].hows[Math.min(h.lv, 3) - 1]}</div><button class="btn paper sm" data-b="dump">賣掉 +${Math.floor(h.invest * .7)}</button></div><div class="st how">點格子放下去。${h.lv >= g.cap ? '已達上限，請選空格。' : '疊在一樣的攤位上，會升一級。'}</div></div>`; }
     NM.paintArt(s); this.poorSlot();
   }
   slotStats() {
     const q = this.ui.sel, e = $('insSt'), g = this.game; if (!q || !e) return; const t = q.st, d = q.def, n = v => v >= 10 ? Math.round(v) : +v.toFixed(1);
-    if (d.kind === 'support') { const u = q.lv < 3 ? [d.haste[q.lv], d.tip[q.lv]] : [t.giveHaste, t.giveTip]; e.innerHTML = `<span>${q.lv < 3 ? '升級後：' : '現在：'}快 ${Math.round(u[0] * 100)}%</span><span>多賺 ${Math.round(u[1] * 100)}%</span>`; return; }
-    const nx = q.lv < 3 ? d.dmg[q.lv] * t.mul * (1 + t.boost) : 0; e.innerHTML = `<span>威力 ${n(t.dmg)}${nx ? `<em> → ${n(nx)}</em>` : ''}</span>${d.kind === 'lay' ? `<span>路上 ${g.eggsOf(q)}/${t.eggs} 顆蛋</span>` : `<span>每秒 ${n(t.rate * (t.kind === 'aura' ? 1 : g.speedMul(q)))} 次</span>`}<span>範圍 ${n(t.range)}</span><span>${q.mv > 0 ? '準備中' : `餵飽 ${q.fed} 隻`}</span>`;
+    if (d.kind === 'support') { const u = q.lv < Math.min(3, g.cap) ? [d.haste[q.lv], d.tip[q.lv]] : [t.giveHaste, t.giveTip]; e.innerHTML = `<span>${q.lv < Math.min(3, g.cap) ? '升級後：' : '現在：'}快 ${Math.round(u[0] * 100)}%</span><span>多賺 ${Math.round(u[1] * 100)}%</span>`; return; }
+    const nx = q.lv < Math.min(3, g.cap) ? d.dmg[q.lv] * t.mul * (1 + t.boost) : 0; e.innerHTML = `<span>威力 ${n(t.dmg)}${nx ? `<em> → ${n(nx)}</em>` : ''}</span>${d.kind === 'lay' ? `<span>路上 ${g.eggsOf(q)}/${t.eggs} 顆蛋</span>` : `<span>每秒 ${n(t.rate * (t.kind === 'aura' ? 1 : g.speedMul(q)))} 次</span>`}<span>範圍 ${n(t.range)}</span><span>${q.mv > 0 ? '準備中' : `餵飽 ${q.fed} 隻`}</span>`;
   }
   /* 寬螢幕右側空著的時候，列出下一波的妖怪和口味 */
   info() {
@@ -199,7 +199,7 @@ class Battle {
   /* 機關的按鈕：付錢、正在動、休息中 */
   propBtn() {
     const g = this.game, p = this.ui.prop, e = $('propB'); if (!p || !e) return; const D = p.def, c = g.propCost(p), wait = p.k === 'train' || p.k === 'light' || p.k === 'fan', st = p.on ? 'on' : p.cd > 0 ? 'cd' + Math.ceil(p.cd) : wait && g.phase === 'build' ? 'wait' : g.coins < c ? 'poor' + (c - g.coins) : 'go'; if (st === this.propK) return; this.propK = st;
-    e.innerHTML = st === 'on' ? `<p class="stt">${D.on}</p>` : st[0] === 'c' ? `<p class="stt">休息中，再等 ${Math.ceil(p.cd)} 秒。</p>` : `<p class="stt">${st === 'wait' ? '等妖怪出來再用。' : D.use}</p><button class="btn sm sun up${st === 'go' ? '' : ' poor'}" data-b="pay">${st[0] === 'p' ? `還差 ${c - g.coins} 元` : `${D.ask} ${money(c)}`}</button>`; NM.paintArt(e);
+    e.innerHTML = st === 'on' ? `<p class="stt">${D.on}</p>` : st[0] === 'c' ? `<p class="stt">休息中，再等 ${Math.ceil(p.cd)} 秒。</p>` : `<p class="stt">${st === 'wait' ? '等妖怪出來再用。' : D.use}</p><button class="btn sm sun up${st === 'go' ? '' : ' poor'}" data-b="pay">${st[0] === 'p' ? `還差 ${c - g.coins} 元` : `${D.ask} ${c ? money(c) : '免費'}`}</button>`; NM.paintArt(e);
   }
   slotAct(b, el) {
     const g = this.game, q = this.ui.sel;
@@ -303,7 +303,7 @@ class Battle {
   key(e) {
     const g = this.game; if (!g || this.app.modalOpen || e.ctrlKey || e.metaKey || e.altKey || /INPUT|TEXTAREA/.test(e.target.tagName)) return; const k = e.key.toLowerCase(), q = this.ui.sel; let ok = true;
     if (/^[1-5]$/.test(k) && this.slotKind === 'bag') this.tapItem(NM.ITEM_ORDER[+k - 1]); else if (k === 'b') this.openBag(); else if (/^[1-9]$/.test(k)) { const c = this.cardEls[+k - 1]; if (c) this.tapCard(c.dataset.type, c); } else if (k === ' ') this.start(); else if (k === 'p' || (k === 'escape' && !this.ui.arm && !this.slotKind && !this.ui.plot)) this.app.pause(this); else if (k === 'escape') { this.ui.plot = null; this.arm(null); this.slot(null); }
-    else if (k === 'f') this.setSpeed(); else if (k === 'q') this.skill(); else if (k === 'w') this.armSpell('crack'); else if (k === 'e') this.armSpell('extra'); else if (k === 'u' && q) { const c = g.upCost(q); if (q.lv === 3) this.app.toast('二選一，選好就升到 4 級'); else if (!g.upgrade(q)) this.poor(c - g.coins); } else if (k === 's' && q) { g.sell(q); this.slot(null); } else if (k === 't' && q) { g.cycleMode(q); this.slotDirty = true; } else ok = false;
+    else if (k === 'f') this.setSpeed(); else if (k === 'q') this.skill(); else if (k === 'w') this.armSpell('crack'); else if (k === 'e') this.armSpell('extra'); else if (k === 'u' && q) { const c = g.upCost(q); if (q.lv >= g.cap) this.app.toast(`這關最多 ${g.cap} 級`); else if (q.lv === 3) this.app.toast('二選一，選好就升到 4 級'); else if (!g.upgrade(q)) this.poor(c - g.coins); } else if (k === 's' && q) { g.sell(q); this.slot(null); } else if (k === 't' && q) { g.cycleMode(q); this.slotDirty = true; } else ok = false;
     if (ok) e.preventDefault();
   }
 
@@ -381,8 +381,13 @@ const FORK = [
 /* 新東西第一次出現時教一次，不管在哪一關 */
 const mate = (k, text, when) => ({ key: 'p_' + k, any: 1, ok: 1, text, when: b => b.game.wave > 0 && b.game.props.some(p => p.k === k && !p.on) && when(b.game), at: b => { const p = b.game.props.find(q => q.k === k); return { x: p.x, y: p.y }; }, done: b => b.used.prop || b.ui.prop && b.ui.prop.k === k });
 const FIRST = [
+  { key: 'bring3', any: 1, ok: 1, text: '只能帶<b>三種攤位</b>，同一種可以擺好幾台。', when: b => b.game.stage.bring && b.game.phase === 'build', done: b => b.game.wave > 1 },
+  { key: 'half', any: 1, ok: 1, text: '這關只有<b>十份基本供品</b>，別讓妖怪溜走。', when: b => b.game.stage.lives && b.game.phase === 'build', done: b => b.game.wave > 1 },
+  { key: 'freeTrain', any: 1, ok: 1, text: '<b>小火車免費</b>！等妖怪走上鐵軌再發車。', when: b => b.game.stage.free && b.game.phase === 'build', done: b => b.game.wave > 1 },
+  { key: 'cap2', any: 1, ok: 1, text: '這關最多<b>二級</b>，多擺幾台，讓妖怪一路吃。', when: b => b.game.stage.cap && b.game.phase === 'build', done: b => b.game.wave > 1 },
+  { key: 'mist2', any: 1, ok: 1, text: '霧特別濃！靠近路邊擺攤，或開風扇吹散濃霧。', when: b => b.game.stage.fog === 2 && b.game.phase === 'build', done: b => b.game.wave > 1 },
   { key: 'nopay', any: 1, ok: 1, text: '這關妖怪<b>不付錢</b>。錢一開始就給你了，省著用。', when: b => b.game.stage.nopay && b.game.phase === 'build', done: b => b.game.wave > 1 },
-  { key: 'fog1', any: 1, ok: 1, text: '起霧了，攤位的<b>範圍變小</b>。攤位要擺近一點。溫泉蛋不怕霧。', when: b => b.game.stage.fog && b.game.phase === 'build' && b.game.stalls.length > 0 },
+  { key: 'fog1', any: 1, ok: 1, text: '起霧了，攤位的<b>範圍變小</b>。攤位要擺近一點。溫泉蛋不怕霧。', when: b => b.game.stage.fog === 1 && b.game.phase === 'build' && b.game.stalls.length > 0 },
   { key: 'tilt', any: 1, ok: 1, text: '攤位歪掉了，沒辦法餵妖怪。<b>點一下</b>就扶正。', when: b => b.game.stalls.some(s => s.tilt > 1), at: b => { const s = b.game.stalls.find(q => q.tilt > 0); return s && { x: s.x, y: s.y }; }, done: b => b.used.fix },
   { key: 'boss1', any: 1, ok: 1, text: '頭目有兩條。<b>飽</b>滿了，牠就會離開。<b>嗝</b>滿了，牠會停住 3 秒多。讓牠變慢或打暈牠，嗝就會增加。', when: b => b.boss && b.boss.age > 3 && b.boss.hic > 0, at: () => '#bossbar' },
   { key: 'bag1', any: 1, ok: 1, text: '快擋不住的時候，可以用<b>道具</b>。每種先送你 1 個。', when: b => !b.el.bag.hidden && b.game.phase === 'build' && b.game.wave > 2 && !b.slotKind, at: () => '#bBag', done: b => b.slotKind === 'bag' || b.used.item },

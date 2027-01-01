@@ -148,7 +148,7 @@ class View {
     /* 棋盤外圍的樹和房子，直接畫死在地面上。緊貼棋盤的那一圈，圖裡已經露出一角，所以位置照圖的 */
     const outer = pic ? pic.ring.slice() : []; for (let y = Math.floor(y0); y <= y1 + 1; y++) for (let x = Math.floor(x0) - 1; x <= x1; x++) {
       if (x >= 0 && x < 8 && y >= 0 && y < 10) continue; if (x >= 0 && x < 8 && y > -2 && y < 0) continue; if (onRail(x, y)) continue; if (pic && x >= -1 && x < 9 && y >= 0 && y < 12) continue;
-      if (game.spawns.some(e => Math.abs(e.ys[0] - (y + .5)) < .9 && (e.xs[0] < 0 ? x < 0 : e.xs[0] > 8 && x > 7)) || game.spawns.some(e => e.ys[0] < 0 && Math.abs(e.xs[0] - (x + .5)) < .9 && y < 0)) continue;
+      if (game.spawns.some(e => Math.abs(e.ys[0] - (y + .5)) < .9 && (e.xs[0] < 0 ? x < 0 : e.xs[0] > 8 && x > 7)) || game.spawns.some(e => Math.abs(e.xs[0] - (x + .5)) < .9 && (e.ys[0] < 0 && y < 0 || e.ys[0] >= 10 && y >= 10))) continue;
       const row = st.map[clamp(y, 0, 9)], edge = row[x < 0 ? 0 : 7]; if (edge === 'W' && (x < 0 || x > 7)) { if (r.chance(.12)) outer.push(['boat', x + .5, y + .7, 1.1, 0]); continue; }
       const v = r.next(); if (v < .4) outer.push([r.pick(w.trees), x + .5 + r.range(-.2, .2), y + .9, r.range(1, 1.25), 0]); else if (v < .5) { const k = r.int(3), full = w.solo && outer.some(o => o[0] === w.house && Math.abs(o[1] - x - .5) < 3 && Math.abs(o[2] - y - .95) < 3); outer.push(full ? [w.trees[0], x + .5, y + .9, 1.1, 0] : [w.house, x + .5, y + .95, 1.5, k]); } /* solo：車站、大樓不要疊成一排 */ else if (v < .66) outer.push([r.pick(w.bits), x + .5, y + .8, .9, 0]);
     }
@@ -257,7 +257,9 @@ class View {
       case 'dice': e.s._dice = { d: e.d, t: T, m: e.m }; if (e.m >= 18) { this.text('十八啦！', e.s.x, e.s.y - 1.35, { size: .56, c: SUN, line: RED, life: 1.6, pop: 1 }); this.kick(6); } else this.text('×' + e.m, e.s.x + .42, e.s.y - .95, { size: .3, c: SUN, life: .7, pop: 1 }); break;
       case 'splash': { const c = { boba: '#6b4038', ice: '#bfeaf8', hotpot: '#f0502e', soda: '#6fd3ee', sausage: '#d9503c', egg: '#ffb02e' }[e.type] || CREAM; this.ring(e.x, e.y, e.R, c, { life: .32, w: .1, fill: e.type === 'hotpot' ? 'rgba(240,70,40,.30)' : e.type === 'ice' ? 'rgba(200,240,255,.35)' : null }); this.burst(e.x, e.y, e.big ? 14 : 6, { c: [c, '#fff'], v: e.big ? 4.4 : 3, up: 1.2, life: .45, r: e.big ? .1 : .07 }); if (e.big) { this.star(e.x, e.y, 1.6, { c, c2: '#fff', life: .28 }); this.kick(4); } break; }
       case 'bounce': this.ring(e.x, e.y, .34, '#bff0ff', { life: .18, w: .06 }); break;
-      case 'crack': this.ring(e.x, e.y, 1.35, RED, { life: .5, w: .1 }); break;
+      case 'crack': this.ring(e.x, e.y, 1.35, RED, { life: .5, w: .1 });
+        if (this.festival && this.fx) { this.burst(e.x, e.y, 24, { c: [RED, SUN, '#fff1ae'], k: 'star', v: 4, life: .68, r: .12 }); this.ring(e.x, e.y, 1.1, SUN, { life: .38, w: .06 }); }
+        break;
       case 'bang': this.star(e.x, e.y - .1, 1.25, { c: '#ff8a2e', c2: '#fff3a0', life: .2 }); this.burst(e.x, e.y, 9, { c: [RED, '#ff7b4f', SUN], k: 'sq', v: 5, up: 1.5, life: .8, r: .075 }); this.burst(e.x, e.y, 2, { c: 'rgba(230,220,220,.65)', k: 'puff', v: .7, g: -1.2, r: .2, life: .9 }); this.kick(5); break;
       case 'extra': e.s._pop = T; this.ring(e.s.x, e.s.y, 1.1, '#58c36a', { life: .5, w: .12 }); this.text('加菜！', e.s.x, e.s.y - 1, { size: .36, c: '#b9f5c0', pop: 1, life: 1 }); break;
       case 'level': this.text(`${e.h.def.name} ${e.h.lv} 級`, e.h.x, e.h.y - 1.05, { size: .26, c: '#bfe3ff', life: 1.2, pop: 1 }); this.ring(e.h.x, e.h.y + .1, .7, '#8fc8ff', { life: .5 }); break;
@@ -477,7 +479,7 @@ class View {
     const box = (p, c, w, fill) => { const a = S * (.43 + .02 * pulse), x = this.px(p.x), y = this.py(p.y + .02); g.beginPath(); const h = a * this.row / S; g.roundRect ? g.roundRect(x - a, y - h, a * 2, h * 2, S * .13) : g.rect(x - a, y - h, a * 2, h * 2); if (fill) { g.fillStyle = fill; g.fill(); } g.lineWidth = w; g.strokeStyle = c; g.stroke(); };
     if (need) for (const p of G.plots) {
       if (ui.drag && ui.drag.s && ui.drag.s.plot === p) { box(p, 'rgba(255,255,255,.5)', 2); continue; }
-      let ok = !p.stall, c = '#fff6e2', fill = `rgba(255,240,190,${.16 + .16 * pulse})`; if (p.stall) { const h = ui.drag && ui.drag.s ? G.dropKind(ui.drag.s, p.c, p.r) : null, hd = (ui.arm && ui.arm.k === 'hand' || ui.drag && ui.drag.k === 'hand') && G.hand && p.stall.type === G.hand.type && p.stall.lv === G.hand.lv && !p.stall.freeSpec; if (h === 'merge' || hd) { ok = true; c = SUN; fill = `rgba(255,200,50,${.3 + .25 * pulse})`; } else if (h === 'swap') { ok = true; c = '#8fd3ff'; fill = null; } }
+      let ok = !p.stall, c = '#fff6e2', fill = `rgba(255,240,190,${.16 + .16 * pulse})`; if (p.stall) { const h = ui.drag && ui.drag.s ? G.dropKind(ui.drag.s, p.c, p.r) : null, hd = (ui.arm && ui.arm.k === 'hand' || ui.drag && ui.drag.k === 'hand') && G.hand && G.hand.lv < G.cap && p.stall.type === G.hand.type && p.stall.lv === G.hand.lv && !p.stall.freeSpec; if (h === 'merge' || hd) { ok = true; c = SUN; fill = `rgba(255,200,50,${.3 + .25 * pulse})`; } else if (h === 'swap') { ok = true; c = '#8fd3ff'; fill = null; } }
       if (ok) box(p, c, S * .05, fill);
     }
     if (ui.plot && !ui.plot.stall) box(ui.plot, SUN, S * .07, 'rgba(255,220,110,.35)');
@@ -561,7 +563,7 @@ class View {
     if (h.id === 'cat') return; this.base();
   }
   drawTable() { const G = this.game, k = clamp(G.lives / G.maxLives, 0, 1), n = Math.ceil(k * 6), x = this.px(G.goal.x), y = this.py(G.goal.y + .34); this.hitT += 1 / 60; const q = this.hitT < .35 ? Math.sin(this.hitT * 60) * .06 * (1 - this.hitT / .35) : 0; this.blit(this.sprite('table' + n, 120, 92, 60, 80, g => A.table(g, n / 6)), x, y, .98, .98, q); }
-  drawGate(e) { const x = clamp(e.xs[0], .25, 7.75), top = e.ys[0] < 0; this.blit(this.sprite('gate', 124, 112, 62, 98, g => A.gate(g)), this.px(top ? e.xs[0] : x), this.py(top ? .96 : Math.min(e.ys[0] + .3, 9.92)), .84, .84); }
+  drawGate(e) { const x = clamp(e.xs[0], .25, 7.75), top = e.ys[0] < 0; this.blit(this.sprite('gate', 124, 112, 62, 98, g => A.gate(g)), this.px(top ? e.xs[0] : x), this.py(top ? .96 : e.ys[0] >= 10 ? 9.84 : Math.min(e.ys[0] + .3, 9.92)), .84, .84); }
 
   drawShot(h) {
     if (h.delay > 0) return; const S = this.S, g = this.g, x = this.px(h.x), y = this.py(h.y) - (h.z || 0) * S, name = SHOTNAME(h); let rot = 0, k = 1; const s = this.sprite('b:' + name, 116, 60, 58, 30, q => A.SHOT[name](q));

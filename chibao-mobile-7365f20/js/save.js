@@ -4,21 +4,24 @@
  */
 (function (root) {
 'use strict';
-const NM = root.NM, KEY = 'chibao.preview.mobile.1', S = NM.STAGES, OLD = S.filter(s => !s.add); /* add：後來才插進第 1、2 站的關卡 */
+const NM = root.NM, KEY = 'chibao.preview.mobile.1', S = NM.STAGES, OLD = S.filter(s => !s.add); /* add：後來才插進各站的關卡 */
+/* 每輪插關只遷移一次，保留老玩家已經到過的下一站。 */
+const KEEPS = [[['1-3', '2-1'], ['2-3', '3-1']], [['3-3', '4-1'], ['4-3', '5-1'], ['5-3', '6-1'], ['6-3', '7-1'], ['7-3', '8-1']]];
 const fresh = () => ({
   v: 1, stars: {}, hot: {}, tokens: 0, fed: 0, seen: {}, found: {}, perks: {}, skins: ['classic'], skin: 'classic', pro: false, got: { free: 0, pro: 0 },
   best: 0, daily: { date: '', done: false, best: 0 }, loadout: [], hero: 'ama', diff: 1, set: { music: .5, sfx: .8, mute: false, fx: true, auto: false, speed: 1 }, tut: {}, known: {}, run: null, all: false, wins: 0, t: 0, epoch: 0,
   sign: { date: '', n: 0 }, quest: { date: '', ids: [], n: [0, 0, 0], got: [0, 0, 0], gift: '' }, /* 簽到、今天的三個任務 */
-  keep: {}, /* 插入新關卡之前就開放的關卡，不會被鎖回去 */
+  challenges: {}, keep: {}, kv: KEEPS.length, /* 插入新關卡之前就開放的關卡，不會被鎖回去 */
   bag: { ticket: 1, candy: 1, ring: 1, stand: 1, lucky: 1 }, /* 道具：每種先送 1 個 */
 });
 /* 讀回來的資料逐欄補齊，舊存檔或壞檔都不會讓遊戲掛掉 */
 function clean(d) {
   const o = fresh(); if (!d || typeof d !== 'object') return o;
   for (const k in o) { const a = o[k], b = d[k]; if (b === undefined || b === null) continue; if (Array.isArray(a)) { if (Array.isArray(b)) o[k] = b; } else if (a && typeof a === 'object') { if (typeof b === 'object') o[k] = { ...a, ...b }; } else if (a === null || typeof a === typeof b) o[k] = b; }
-  /* 舊存檔：已經走到第 2、3 站的人，那一關照樣開著；打到一半的那局記的是「第幾個」，照關卡編號重新對 */
-  if (!d.keep) for (const [a, b] of [['1-3', '2-1'], ['2-3', '3-1']]) if (o.stars[a]) o.keep[b] = 1;
-  const m = o.run && o.run.mode, at = m && m.k === 'stage' && o.run.g && o.run.g.o ? S.findIndex(s => s.id === o.run.g.o.stage) : -1; if (at >= 0 && at !== m.i) o.run = { ...o.run, mode: { ...m, i: at } };
+  /* 舊存檔：已經走到下一站的人，那一關照樣開著；打到一半的那局記的是「第幾個」，照關卡編號重新對 */
+  for (const list of KEEPS.slice(d.kv ?? (d.keep ? 1 : 0))) for (const [a, b] of list) if (o.stars[a]) o.keep[b] = 1;
+  o.kv = KEEPS.length;
+  const m = o.run && o.run.mode, at = m && (m.k === 'stage' || m.k === 'challenge') && o.run.g && o.run.g.o ? S.findIndex(s => s.id === o.run.g.o.stage) : -1; if (at >= 0 && at !== m.i) o.run = { ...o.run, mode: { ...m, i: at } };
   o.skins = o.skins.filter(s => NM.SKINS[s]); if (!o.skins.includes('classic')) o.skins.unshift('classic'); if (!o.skins.includes(o.skin)) o.skin = 'classic'; o.loadout = o.loadout.filter(t => NM.STALLS[t]); if (!NM.HEROES[o.hero]) o.hero = 'ama'; if (![0, 1, 2].includes(o.diff)) o.diff = 1; for (const k in o.bag) if (NM.ITEMS[k]) o.bag[k] = Math.max(0, Math.min(99, o.bag[k] | 0)); else delete o.bag[k]; return o;
 }
 const Save = {
@@ -52,7 +55,7 @@ const Save = {
   /* 兩份合成一份：以 a 為主，星星和發現過的東西兩邊都留。中間按過「清空進度」就不合 */
   join(a, b) {
     const o = clean(a), p = clean(b); if (o.epoch !== p.epoch) return o;
-    for (const k of ['stars', 'hot', 'seen', 'found', 'known', 'tut', 'keep']) for (const i in p[k]) if (!(o[k][i] >= p[k][i])) o[k][i] = p[k][i];
+    for (const k of ['stars', 'hot', 'seen', 'found', 'known', 'tut', 'keep', 'challenges']) for (const i in p[k]) if (!(o[k][i] >= p[k][i])) o[k][i] = p[k][i];
     o.best = Math.max(o.best, p.best); o.wins = Math.max(o.wins, p.wins); o.skins = [...new Set([...o.skins, ...p.skins])]; return o;
   },
   /* 帳號的進度抵達時玩家正在打：先收在 far，也先不寫回帳號（免得蓋掉它），離開戰鬥再合。own：音量和正在打的那局用這台的 */
@@ -87,9 +90,14 @@ const Save = {
   endless() { return this.d.all || !!this.d.stars['1-3']; },
   /* 道具：過了 1-2 才教；今日特餐不能用，大家條件一樣 */
   items(mode) { return mode ? mode.k === 'endless' || mode.k === 'stage' && (mode.i > 1 || !!this.d.stars['1-2']) : this.d.all || !!this.d.stars['1-2']; },
+  festivalOpen(date = this.today()) { return !!NM.festivalDemo || (date >= '2027-01-30' && date <= '2027-02-20'); },
+  festivalPrize() {
+    if (!this.festivalOpen() || this.d.skins.includes('luckyred')) return false;
+    this.d.skins.push('luckyred'); return true;
+  },
   dailyOpen() { return this.d.all || !!this.d.stars['1-1']; },
   /* 上次的配置 + 自動補滿 6 攤 */
-  loadout(pool = this.stalls(), must = []) { const L = [...new Set([...must, ...this.d.loadout.filter(t => pool.includes(t))])].slice(0, 6); for (const t of pool) if (L.length < 6 && !L.includes(t)) L.push(t); return NM.STALL_ORDER.filter(t => L.includes(t)); },
+  loadout(pool = this.stalls(), must = [], max = 6) { const L = [...new Set([...must, ...this.d.loadout.filter(t => pool.includes(t))])].slice(0, max); for (const t of pool) if (L.length < max && !L.includes(t)) L.push(t); return NM.STALL_ORDER.filter(t => L.includes(t)); },
 
   /* ── 通行證 ── */
   /* 舊版升級比較快：已經領過的級數不會倒退 */
