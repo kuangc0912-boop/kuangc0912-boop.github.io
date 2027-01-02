@@ -18,7 +18,7 @@
 <link rel="apple-touch-icon" href="icon.png">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#e5412d">
-<link rel="stylesheet" href="css/font.css?v=78dfc58d">
+<link rel="stylesheet" href="css/font.css?v=153e389c">
 <link rel="stylesheet" href="css/style.css?v=2ce1775e">
 </head>
 <body>
@@ -68,12 +68,12 @@
   <section id="pageScr" class="scr" hidden></section>
   <div class="turn" id="turn" hidden><svg viewBox="0 0 64 64" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><rect x="27" y="8" width="26" height="46" rx="5"/><path d="M37 47h6M17 50C8 43 6 31 11 20M4 25l7-7 6 8"/></svg><b>把手機轉直來玩</b><span>直的畫面，棋盤比較大。</span></div>
 </div>
-<script src="js/data.js?v=a1551aa7"></script>
-<script src="js/engine.js?v=90e29a4c"></script>
-<script src="js/art.js?v=f257b5d3"></script>
+<script src="js/data.js?v=0f255b92"></script>
+<script src="js/engine.js?v=0ff7b8d0"></script>
+<script src="js/art.js?v=6c195fb3"></script>
 <script src="js/picdata.js?v=20e0f464"></script>
-<script src="js/pics.js?v=8a63aa45"></script>
-<script src="js/render.js?v=4a7e0a8c"></script>
+<script src="js/pics.js?v=80158d46"></script>
+<script src="js/render.js?v=75c2cf42"></script>
 <script src="js/scenes.js?v=5d7f18cc"></script>
 <script src="js/demo.js?v=b1bf48c4"></script>
 <script src="js/audio.js?v=15f80123"></script>
@@ -87,7 +87,7 @@ const NM = root.NM, KEY = 'chibao.preview.sixmaps.1', S = NM.STAGES, OLD = S.fil
 /* 每輪插關只遷移一次，保留老玩家已經到過的下一站。 */
 const KEEPS = [[['1-3', '2-1'], ['2-3', '3-1']], [['3-3', '4-1'], ['4-3', '5-1'], ['5-3', '6-1'], ['6-3', '7-1'], ['7-3', '8-1']]];
 const fresh = () => ({
-  v: 1, stars: {}, hot: {}, tokens: 0, fed: 0, seen: {}, found: {}, perks: {}, skins: ['classic'], skin: 'classic', pro: false, got: { free: 0, pro: 0 },
+  v: 1, festivalMarks: {}, stars: {}, hot: {}, tokens: 0, fed: 0, seen: {}, found: {}, perks: {}, skins: ['classic'], skin: 'classic', pro: false, got: { free: 0, pro: 0 },
   best: 0, daily: { date: '', done: false, best: 0 }, loadout: [], hero: 'ama', diff: 1, set: { music: .5, sfx: .8, mute: false, fx: true, auto: false, speed: 1 }, tut: {}, known: {}, run: null, all: false, wins: 0, t: 0, epoch: 0,
   sign: { date: '', n: 0 }, quest: { date: '', ids: [], n: [0, 0, 0], got: [0, 0, 0], gift: '' }, /* 簽到、今天的三個任務 */
   challenges: {}, keep: {}, kv: KEEPS.length, /* 插入新關卡之前就開放的關卡，不會被鎖回去 */
@@ -135,7 +135,7 @@ const Save = {
   join(a, b) {
     const o = clean(a), p = clean(b); if (o.epoch !== p.epoch) return o;
     for (const k of ['stars', 'hot', 'seen', 'found', 'known', 'tut', 'keep', 'challenges']) for (const i in p[k]) if (!(o[k][i] >= p[k][i])) o[k][i] = p[k][i];
-    o.best = Math.max(o.best, p.best); o.wins = Math.max(o.wins, p.wins); o.skins = [...new Set([...o.skins, ...p.skins])]; return o;
+    o.festivalMarks = { ...p.festivalMarks, ...o.festivalMarks }; o.best = Math.max(o.best, p.best); o.wins = Math.max(o.wins, p.wins); o.skins = [...new Set([...o.skins, ...p.skins])]; return o;
   },
   /* 帳號的進度抵達時玩家正在打：先收在 far，也先不寫回帳號（免得蓋掉它），離開戰鬥再合。own：音量和正在打的那局用這台的 */
   settle(own) {
@@ -169,10 +169,15 @@ const Save = {
   endless() { return this.d.all || !!this.d.stars['1-3']; },
   /* 道具：過了 1-2 才教；今日特餐不能用，大家條件一樣 */
   items(mode) { return mode ? mode.k === 'endless' || mode.k === 'stage' && (mode.i > 1 || !!this.d.stars['1-2']) : this.d.all || !!this.d.stars['1-2']; },
-  festivalOpen(date = this.today()) { return !!NM.festivalDemo || (date >= '2027-01-30' && date <= '2027-02-20'); },
-  festivalPrize() {
-    if (!this.festivalOpen() || this.d.skins.includes('luckyred')) return false;
-    this.d.skins.push('luckyred'); return true;
+  festivalOpen(date = this.today(), id = 'spring') {
+    const a = NM.FESTIVALS[id]; return !!a && (a.permanent || !!NM.festivalDemo || (date >= a.start && date <= a.end));
+  },
+  festivalPrize(m = {}) {
+    const id = m.eventId || 'spring', a = NM.FESTIVALS[id], r = m.round || 0;
+    if (!a || !a.levels[r] || !this.festivalOpen(this.today(), id) && !(m.opened >= a.start && m.opened <= a.end)) return false;
+    const d = this.d; d.festivalMarks[id + r] = 1;
+    if (d.skins.includes(a.skin) || !a.levels.every((_,i) => d.festivalMarks[id + i])) return false;
+    d.skins.push(a.skin); return true;
   },
   dailyOpen() { return this.d.all || !!this.d.stars['1-1']; },
   /* 上次的配置 + 自動補滿 6 攤 */
@@ -218,7 +223,7 @@ NM.Save = Save;
 </script>
 <script src="js/stat.js?v=9df5dfa2"></script>
 <script src="js/battle.js?v=aced0810"></script>
-<script src="js/ui.js?v=a849e0f2"></script>
+<script src="js/ui.js?v=dbe9c6ce"></script>
 <script src="js/main.js?v=248f3eed"></script>
 <style>
 #market{position:fixed;z-index:1000;inset:0;overflow:auto;overscroll-behavior:contain;background:radial-gradient(ellipse at 50% 0,#246654,#123f3e 80%);color:#ffefd1;padding:calc(18px + env(safe-area-inset-top)) 14px calc(20px + env(safe-area-inset-bottom));font:600 15px/1.45 system-ui,sans-serif}
@@ -241,7 +246,9 @@ NM.Save = Save;
 </style>
 <div id="market"><main><h1>吃飽再走</h1><p>8 站 48 關 · 點地圖試玩，重新整理可再選關。</p>
 <nav><button disabled data-world="0">廟口夜市</button><button disabled data-world="1">漁港夜市</button><button disabled data-world="2">山城老街</button><button disabled data-world="3">鬼月普渡</button><button disabled data-world="4">鐵道老街</button><button disabled data-world="5">鬧區夜市</button><button disabled data-world="6">溫泉老街</button><button disabled data-world="7">雨港廟口</button></nav>
-<button disabled data-festival>春節搶先玩 · 年獸回來了</button>
+<button disabled data-festival="special" style="background:#076257">夜市挑戰 · 三關全過送星光夜市</button>
+<button disabled data-festival="spring">春節搶先玩 · 年獸回來了</button>
+<button disabled data-festival="lights" style="background:#755096;margin-top:8px">元宵搶先玩 · 兩關集章送走馬燈</button>
 <div hidden data-area="0"><h2>第 1 站 · 廟口夜市</h2><section><button disabled data-map="1-1"><img alt=""><b>1-1</b>開張大吉</button><button disabled data-map="1-2"><img alt=""><b>1-2</b>人擠人</button><button disabled data-map="1-3"><img alt=""><b>1-3</b>無底洞上門</button><button disabled data-map="1-4"><img alt=""><b>1-4</b>越繞越裡面</button><button disabled data-map="1-5"><img alt=""><b>1-5</b>位子不夠</button><button disabled data-map="1-6"><img alt=""><b>1-6</b>鬼王兄弟</button></section></div><div hidden data-area="1"><h2>第 2 站 · 漁港夜市</h2><section><button disabled data-map="2-1"><img alt=""><b>2-1</b>香味引路</button><button disabled data-map="2-2"><img alt=""><b>2-2</b>兩邊排隊</button><button disabled data-map="2-3"><img alt=""><b>2-3</b>虎姑婆來了</button><button disabled data-map="2-4"><img alt=""><b>2-4</b>十字路口</button><button disabled data-map="2-5"><img alt=""><b>2-5</b>先付錢</button><button disabled data-map="2-6"><img alt=""><b>2-6</b>一邊一隻</button></section></div><div hidden data-area="2"><h2>第 3 站 · 山城老街</h2><section><button disabled data-map="3-1"><img alt=""><b>3-1</b>山路十八彎</button><button disabled data-map="3-2"><img alt=""><b>3-2</b>挑嘴的妖怪</button><button disabled data-map="3-3"><img alt=""><b>3-3</b>年獸下山</button><button disabled data-map="3-4"><img alt=""><b>3-4</b>下山的路</button><button disabled data-map="3-5"><img alt=""><b>3-5</b>只帶三種</button><button disabled data-map="3-6"><img alt=""><b>3-6</b>年獸揪鬼王</button></section></div><div hidden data-area="3"><h2>第 4 站 · 鬼月普渡</h2><section><button disabled data-map="4-1"><img alt=""><b>4-1</b>中元搶孤</button><button disabled data-map="4-2"><img alt=""><b>4-2</b>三條街</button><button disabled data-map="4-3"><img alt=""><b>4-3</b>饕餮的最後一餐</button><button disabled data-map="4-4"><img alt=""><b>4-4</b>送孤</button><button disabled data-map="4-5"><img alt=""><b>4-5</b>供品剩一半</button><button disabled data-map="4-6"><img alt=""><b>4-6</b>兩張大嘴</button></section></div><div hidden data-area="4"><h2>第 5 站 · 鐵道老街</h2><section><button disabled data-map="5-1"><img alt=""><b>5-1</b>火車開進來</button><button disabled data-map="5-2"><img alt=""><b>5-2</b>天燈滿天</button><button disabled data-map="5-3"><img alt=""><b>5-3</b>蛇郎君提親</button><button disabled data-map="5-4"><img alt=""><b>5-4</b>末班車</button><button disabled data-map="5-5"><img alt=""><b>5-5</b>火車免費搭</button><button disabled data-map="5-6"><img alt=""><b>5-6</b>年獸搶親</button></section></div><div hidden data-area="5"><h2>第 6 站 · 鬧區夜市</h2><section><button disabled data-map="6-1"><img alt=""><b>6-1</b>紅綠燈路口</button><button disabled data-map="6-2"><img alt=""><b>6-2</b>大掃除</button><button disabled data-map="6-3"><img alt=""><b>6-3</b>地牛翻身</button><button disabled data-map="6-4"><img alt=""><b>6-4</b>逆向行駛</button><button disabled data-map="6-5"><img alt=""><b>6-5</b>攤位不能太高級</button><button disabled data-map="6-6"><img alt=""><b>6-6</b>地牛踩到饕餮</button></section></div><div hidden data-area="6"><h2>第 7 站 · 溫泉老街</h2><section><button disabled data-map="7-1"><img alt=""><b>7-1</b>白霧茫茫</button><button disabled data-map="7-2"><img alt=""><b>7-2</b>湯屋分流</button><button disabled data-map="7-3"><img alt=""><b>7-3</b>鱸鰻翻湯</button><button disabled data-map="7-4"><img alt=""><b>7-4</b>泡完再走一次</button><button disabled data-map="7-5"><img alt=""><b>7-5</b>霧濃到看不見</button><button disabled data-map="7-6"><img alt=""><b>7-6</b>湯池太擠了</button></section></div><div hidden data-area="7"><h2>第 8 站 · 雨港廟口</h2><section><button disabled data-map="8-1"><img alt=""><b>8-1</b>雨港夜市</button><button disabled data-map="8-2"><img alt=""><b>8-2</b>兩條巷子</button><button disabled data-map="8-3"><img alt=""><b>8-3</b>鯊魚上岸</button><button disabled data-map="8-4"><img alt=""><b>8-4</b>逆風回港</button><button disabled data-map="8-5"><img alt=""><b>8-5</b>整夜大雨</button><button disabled data-map="8-6"><img alt=""><b>8-6</b>頭目大遊行</button></section></div>
 <button disabled class="back">開啟原手機試玩版</button><p id="ready">遊戲載入中…</p></main></div>
 <script>
@@ -268,6 +275,13 @@ function ready(){
    A.gated=false;A.signAsk=S.today();S.d.keep[NM.STAGES[i].id]=1;
    Object.assign(S.d.tut,{guide:1,v2:1,v3:1,v4:1});A.prep(i);menu.remove();
  }
+ const fest=url.searchParams.get('event');
+ if(fest==='special'||fest==='lights'||fest==='lights2'||fest==='spring'){
+   url.searchParams.delete('event');
+   try{history.replaceState(history.state,'',url.href)}catch{}
+   Object.assign(S.d.tut,{guide:1,v2:1,v3:1,v4:1});
+   A.gated=false;A.signAsk=S.today();A.festival(fest==='lights2'?'lights/1':fest);menu.remove();return;
+ }
  if(jump>=0){
    url.searchParams.delete('stage');
    try{history.replaceState(history.state,'',url.href)}catch{}
@@ -277,7 +291,7 @@ function ready(){
    const el=e.target.closest('button');if(!el)return;
    if(el.hasAttribute('data-world'))return show(el.dataset.world);
    Object.assign(S.d.tut,{guide:1,v2:1,v3:1,v4:1});
-   if(el.hasAttribute('data-festival')){A.gated=false;A.signAsk=S.today();A.snd.cue('wave');A.festival();menu.remove();return}
+   if(el.hasAttribute('data-festival')){A.gated=false;A.signAsk=S.today();A.snd.cue('wave');A.festival(el.dataset.festival);menu.remove();return}
    const id=el.dataset.map;
    if(!id){location.href='./';return}
    const i=NM.STAGES.findIndex(s=>s.id===id);if(i<0)return;

@@ -22,7 +22,7 @@ const WORLD = [
   { ground: '#3d5a6e', shade: '#344f61', light: '#4a6c82', road: '#c9c2b4', curb: '#8a8273', edge: '#1d2e3a', pave: 'rgba(60,70,84,.42)', dusk: '14,22,46', dim: .21, glow: '255,196,120', trees: ['tree', 'bush'], house: 'shop', bits: ['net', 'crate', 'lamp', 'stools', 'crate'] },
 ];
 const HOUSE = { shop: 1, tea: 1, hut: 1, sta: 1, mall: 1 }, GLOWS = { lamp: 1, slamp: 1, sky: 1, vend: 1, ...HOUSE };
-const TALL = { gho: 56, mky: 63, ppr: 53, fat: 67, wtr: 61, jsh: 66, hat: 62, fsh: 58, pky: 62, lin: 70, chr: 56, ons: 60, jlf: 60, jls: 40, eel: 86, shk: 96, kng: 92, tig: 100, nia: 108, tao: 108, wug: 52, ltn: 60, otw: 60, jin: 64, skn: 53, snk: 110, niu: 104 };
+const TALL = { bao: 65, gho: 56, mky: 63, ppr: 53, fat: 67, wtr: 61, jsh: 66, hat: 62, fsh: 58, pky: 62, lin: 70, chr: 56, ons: 60, jlf: 60, jls: 40, eel: 86, shk: 96, kng: 92, tig: 100, nia: 108, tao: 108, wug: 52, ltn: 60, otw: 60, jin: 64, skn: 53, snk: 110, niu: 104 };
 const NOFLIP = { fat: 1, kng: 1, tig: 1 };
 const SHOTNAME = h => h.type === 'boba' ? (h.big ? 'bobaBig' : 'boba') : h.type === 'ice' ? (h.big ? 'iceBig' : 'ice') : h.type === 'sausage' ? (h.spec === 1 ? 'dabao' : 'sausage') : h.type === 'tanghulu' ? (h.spec === 0 ? 'tangBig' : 'tanghulu') : h.type === 'egg' ? (h.spec === 0 ? 'eggBig' : 'egg') : h.type;
 
@@ -259,6 +259,8 @@ class View {
       case 'react': this.onReact(e); break;
       case 'tip': this.text('+' + e.n, e.x, e.y - .5, { c: SUN, size: .27, icon: 'coin' }); break;
       case 'freeze': this.burst(e.f.x, e.f.y - .2, 7, { c: ['#dff8ff', '#8fd3ee'], k: 'shard', v: 2.4, life: .5, r: .09 }); break;
+      case 'packed': if (L.ok('box',T,.8)) this.text('快追回供品！', e.f.x, e.f.y-1.25, { c:SUN, life:1.1, size:.32 }); break;
+      case 'recovered': this.text('追回來了！', e.f.x, e.f.y-1.4, { c:'#91ffe2', life:1, size:.3 }); break;
       case 'fed': {
         /* 剛好餵飽時，讓愛心取代同一隻妖怪先前的口味提示。 */
         if (e.f) for (let i = this.texts.length - 1; i >= 0; i--) if (this.texts[i].tasteId === e.f.id) this.texts.splice(i, 1);
@@ -564,6 +566,13 @@ class View {
     if (f.shield > 0) { g.strokeStyle = 'rgba(255,214,226,.95)'; g.fillStyle = 'rgba(255,190,214,.24)'; g.lineWidth = S * .045; g.beginPath(); g.ellipse(x, y - S * .36, S * .4, S * .46, 0, 0, TAU); g.fill(); g.stroke(); }
     if ((f.stun > 0 || burp) && f.frz <= 0) this.stars(x, top + S * .02, t); if (f.hid && f.seen <= 0) return;
     if (f.held > 0 && f._stuck === 'pen') this.put(this.icon('pen'), x + S * (f.boss ? .5 : .28), top + S * .02 + Math.sin(t * 6) * S * .03, this.u * .62);
+    if (f.carry) {
+      g.save(); g.translate(x,y-S*.06); g.scale(S/64,S/64);
+      g.fillStyle='#ffb138'; g.strokeStyle=INK;g.lineWidth=2.2;g.fillRect(-13,-14,26,14);g.strokeRect(-13,-14,26,14);
+      g.fillStyle='#b83239';g.fillRect(-3,-14,6,14);g.fillRect(-13,-10,26,3);
+      g.restore();
+      this.put(this.label('帶走 1',Math.max(12,Math.round(S*.26)),SUN),clamp(x,25,this.W-25),Math.max(this.oy+12,top-S*.51));
+    }
     if (f.loot > 0) this.put(this.tag(String(f.loot), 1, 'coin'), x, top - S * .26, .86);
     if (f.boss && !burp) { const k = clamp(f.hic / f.hicMax, 0, 1); if (k > .02) { const w = S * .9, h = Math.max(4, S * .1), gx = x - w / 2, gy = top - S * .12; g.fillStyle = INK; g.fillRect(gx - 1.5, gy - 1.5, w + 3, h + 3); g.fillStyle = '#49606a'; g.fillRect(gx, gy, w, h); g.fillStyle = '#8ff5dc'; g.fillRect(gx, gy, w * k, h); g.fillStyle = 'rgba(255,255,255,.4)'; g.fillRect(gx, gy, w * k, h * .4); } }
     if (f.wind > 0) { const q = this.label('！', Math.round(S * .7), '#ff6b52', '#fff'); this.put(q, x, top - S * .36, 1 + .15 * Math.sin(t * 30)); }

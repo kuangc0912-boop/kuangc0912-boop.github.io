@@ -189,6 +189,8 @@ const STALL_ORDER = ['boba', 'cutlet', 'ice', 'stinky', 'sausage', 'tanghulu', '
  * hp = 食量；cost = 沒餵飽就走到供桌時會偷走幾份供品；desc 講能力，lore 是故事
  */
 const FOES = {
+  bao: { name: '點心鬼', hp: 245, spd: 1.26, coin: 12, cost: 1, gap: 1.4, r: .29, love: 'sweet', hate: 'spicy', courier: true,
+    desc: '抱走一份供品，沿原路折返。趕在牠離開前餵飽就能拿回來。', lore: '點心鬼替沒趕上燈會的朋友打包，聞到珍奶香卻總忘了回家。' },
   gho: { name: '小餓鬼', hp: 75, spd: 1.0, coin: 5, cost: 1, gap: 0.75, r: 0.26,
     desc: '沒有特殊能力，什麼都吃。', lore: '農曆七月放假，出來找東西吃。' },
   mky: { name: '燈猴', hp: 60, spd: 1.7, coin: 5, cost: 1, gap: 0.5, r: 0.24, love: 'sweet', hate: 'icy',
@@ -243,7 +245,7 @@ const FOES = {
   eel: { name: '鱸鰻精', hp: 46000, spd: 0.46, coin: 450, cost: 6, gap: 1, r: 0.72, love: 'salty', hate: 'sweet', boss: true, steam: true,
     title: '連木桶一起搬來，泡湯不用排隊', desc: '頭目。每隔幾秒噴熱氣，攤位的範圍會變得很小。開風扇就能吹散。' },
 };
-const FOE_ORDER = ['gho', 'mky', 'ppr', 'fat', 'wtr', 'jsh', 'hat', 'fsh', 'pky', 'chr', 'lin', 'wug', 'ltn', 'otw', 'jin', 'ons', 'jlf', 'jls', 'kng', 'tig', 'nia', 'tao', 'snk', 'niu', 'eel', 'shk'];
+const FOE_ORDER = ['gho', 'mky', 'ppr', 'fat', 'wtr', 'jsh', 'hat', 'fsh', 'pky', 'chr', 'lin', 'wug', 'ltn', 'otw', 'jin', 'ons', 'jlf', 'jls', 'bao', 'kng', 'tig', 'nia', 'tao', 'snk', 'niu', 'eel', 'shk'];
 
 /* ───────── 英雄 ───────── */
 const HEROES = {
@@ -610,6 +612,8 @@ const DAILY_MODS = [
 
 /* ───────── 造型（純外觀，不影響強度）───────── */
 const SKINS = {
+  spark27: { name:'星光夜市', desc:'夜市挑戰三關全過，永久保留。', price:-1, seasonal:1 },
+  lantern27: { name: '走馬燈', desc: '元宵兩關各蓋一印，永久保留。', price: -1, seasonal: 1 },
   luckyred: { name: '開運紅包', desc: '年獸回來了！春節活動過關後永久保留。', price: -1, seasonal: 1 },
   classic: { name: '傳統帆布', desc: '紅白條紋，越舊越有味道。', price: 0 },
   katsi:   { name: '茄芷袋', desc: '阿嬤的買菜袋，紅藍綠條紋。', price: 300 },
@@ -626,6 +630,8 @@ const SKINS = {
 
 /* 新花色的圖案：[顏色, 路徑] 是填色，[顏色, 路徑, 粗細, 透明度] 是線條。tools/skins.js 用同一份做出精緻版的圖 */
 const PATTERN = {
+  spark27: [['#432979','M-40 -86H40V-35H-40Z'],['#1ec5b2','M-32 -77L-16 -52L0 -77L16 -52L32 -77',4,1],['#ffe461','M0 -76L3 -69L10 -68L5 -63L6 -56L0 -59L-6 -56L-5 -63L-10 -68L-3 -69Z M-23 -70l5 5 -5 5 -5 -5Z M23 -70l5 5 -5 5 -5 -5Z']],
+  lantern27: [['#174357','M-40 -86H40V-35H-40Z'], ['#ffdc70','M-32 -74 Q0 -58 32 -74',2,1], ['#f5433d','M-27 -69h10v10h-10Z M-7 -65h14v12H-7Z M17 -69h10v10H17Z'], ['#ffe080','M-22 -69v12 M0 -66v15 M22 -69v12',2,1]],
   luckyred: [['#be1e27','M-40 -82H40V-38H-40Z'],['#f74432','M-35 -78H35L0 -59Z'],['#ffd766','M-33 -76L0 -59L33 -76 M-36 -60H36',1.7,1],['#ffcc44','M-8 -68L0 -76L8 -68L0 -60Z M-26 -69L-21 -74L-16 -69L-21 -64Z M26 -69L21 -74L16 -69L21 -64Z'],['#b32323','M-2 -70H2V-66H-2Z']],
   pine: [['#f6b32f', 'M-40,-81H40V-41H-40Z'], ['#c8741d', 'M-74,-81l34,40M-40,-81l-34,40M-64,-81l34,40M-30,-81l-34,40M-54,-81l34,40M-20,-81l-34,40M-44,-81l34,40M-10,-81l-34,40M-34,-81l34,40M0,-81l-34,40M-24,-81l34,40M10,-81l-34,40M-14,-81l34,40M20,-81l-34,40M-4,-81l34,40M30,-81l-34,40M6,-81l34,40M40,-81l-34,40M16,-81l34,40M50,-81l-34,40M26,-81l34,40M60,-81l-34,40M36,-81l34,40M70,-81l-34,40', 1.5], ['#ffe39a', 'M-37.15,-69.3a1.15,1.15 0 1 0 2.3,0a1.15,1.15 0 1 0 -2.3,0ZM-27.15,-69.3a1.15,1.15 0 1 0 2.3,0a1.15,1.15 0 1 0 -2.3,0ZM-17.15,-69.3a1.15,1.15 0 1 0 2.3,0a1.15,1.15 0 1 0 -2.3,0ZM-7.15,-69.3a1.15,1.15 0 1 0 2.3,0a1.15,1.15 0 1 0 -2.3,0ZM2.85,-69.3a1.15,1.15 0 1 0 2.3,0a1.15,1.15 0 1 0 -2.3,0ZM12.85,-69.3a1.15,1.15 0 1 0 2.3,0a1.15,1.15 0 1 0 -2.3,0ZM22.85,-69.3a1.15,1.15 0 1 0 2.3,0a1.15,1.15 0 1 0 -2.3,0ZM32.85,-69.3a1.15,1.15 0 1 0 2.3,0a1.15,1.15 0 1 0 -2.3,0ZM-32.15,-63.4a1.15,1.15 0 1 0 2.3,0a1.15,1.15 0 1 0 -2.3,0ZM-22.15,-63.4a1.15,1.15 0 1 0 2.3,0a1.15,1.15 0 1 0 -2.3,0ZM-12.15,-63.4a1.15,1.15 0 1 0 2.3,0a1.15,1.15 0 1 0 -2.3,0ZM-2.15,-63.4a1.15,1.15 0 1 0 2.3,0a1.15,1.15 0 1 0 -2.3,0ZM7.85,-63.4a1.15,1.15 0 1 0 2.3,0a1.15,1.15 0 1 0 -2.3,0ZM17.85,-63.4a1.15,1.15 0 1 0 2.3,0a1.15,1.15 0 1 0 -2.3,0ZM27.85,-63.4a1.15,1.15 0 1 0 2.3,0a1.15,1.15 0 1 0 -2.3,0ZM37.85,-63.4a1.15,1.15 0 1 0 2.3,0a1.15,1.15 0 1 0 -2.3,0ZM-37.15,-57.5a1.15,1.15 0 1 0 2.3,0a1.15,1.15 0 1 0 -2.3,0ZM-27.15,-57.5a1.15,1.15 0 1 0 2.3,0a1.15,1.15 0 1 0 -2.3,0ZM-17.15,-57.5a1.15,1.15 0 1 0 2.3,0a1.15,1.15 0 1 0 -2.3,0ZM-7.15,-57.5a1.15,1.15 0 1 0 2.3,0a1.15,1.15 0 1 0 -2.3,0ZM2.85,-57.5a1.15,1.15 0 1 0 2.3,0a1.15,1.15 0 1 0 -2.3,0ZM12.85,-57.5a1.15,1.15 0 1 0 2.3,0a1.15,1.15 0 1 0 -2.3,0ZM22.85,-57.5a1.15,1.15 0 1 0 2.3,0a1.15,1.15 0 1 0 -2.3,0ZM32.85,-57.5a1.15,1.15 0 1 0 2.3,0a1.15,1.15 0 1 0 -2.3,0Z'], ['#2f8f46', 'M-34,-80H34L31,-70.5L27.500,-76L24,-70L20,-76L16.500,-70L12.500,-76L8.500,-70L4.500,-76L.5,-70L-3.500,-76L-7.500,-70L-11.500,-76L-15.500,-70L-19.500,-76L-23.500,-70L-27,-76L-31,-70.500Z'], ['#7cc35a', 'M24,-70l-1.200,-8M8.500,-70l-1.200,-8M-7.500,-70l-1,-8M-23.500,-70l-1,-8', 1]],
   slip: [['#3f86dd', 'M-40,-81H40V-41H-40Z'], ['#78b2f0', 'M-40,-59.500H40V-56H-40Z'], ['#ffffff', 'M-29.4,-66.3a3.4,6.8 0 1 0 6.8,0a3.4,6.8 0 1 0 -6.8,0ZM-21.4,-66.3a3.4,6.8 0 1 0 6.8,0a3.4,6.8 0 1 0 -6.8,0Z'], ['#1d4fa3', 'M-29,-65.5q.7,-4.700 3,-5q2.300,.3 3,5M-21,-65.5q.7,-4.700 3,-5q2.300,.3 3,5', 2.2], ['#ffffff', 'M-7.4,-65a3.4,6.8 0 1 0 6.8,0a3.4,6.8 0 1 0 -6.8,0ZM0.6,-65a3.4,6.8 0 1 0 6.8,0a3.4,6.8 0 1 0 -6.8,0Z'], ['#1d4fa3', 'M-7,-64.2q.7,-4.700 3,-5q2.300,.3 3,5M1,-64.2q.7,-4.700 3,-5q2.300,.3 3,5', 2.2], ['#ffffff', 'M14.6,-66.3a3.4,6.8 0 1 0 6.8,0a3.4,6.8 0 1 0 -6.8,0ZM22.6,-66.3a3.4,6.8 0 1 0 6.8,0a3.4,6.8 0 1 0 -6.8,0Z'], ['#1d4fa3', 'M15,-65.5q.7,-4.700 3,-5q2.300,.3 3,5M23,-65.5q.7,-4.700 3,-5q2.300,.3 3,5', 2.2]],
@@ -670,5 +676,25 @@ const TASKS = {
 
 Object.assign(NM, { SIGN, TASKS, FLAVORS, REACTIONS, SECRETS, TOOLS, BAG, ITEMS, ITEM_ORDER, PROPS, FOG, RAIN, STALLS, STALL_ORDER, FOES, FOE_ORDER, HEROES, HERO_ORDER, CARDS, PERKS, SPICE,
   WORLDS, STAGES, ENDLESS, DAILY_MODS, SKINS, PATTERN, PASS, COLS: 8, ROWS: 10 });
+/* 活動用原地圖，獨立關卡設定不參與主線解鎖和每日抽選。 */
+NM.FESTIVALS = {
+  special: { name:'夜市挑戰', permanent:true, dates:'常駐特殊關卡', skin:'spark27', levels:[
+    { map:'1-2', title:'最後一份', tip:'只有 1 份供品，沒有秘方。用剉冰減速，讓雞排沿路餵一整排。', must:['boba','cutlet','ice','hotpot','tanghulu','soda'], waves:['gho8','mky9/.58','ppr20/.24 &gho6','fat3 &mky9','mky12/.5 &ppr18/.35 fat3'], coins:295, hp:1.15, slope:.24, lives:1, nocards:true },
+    { map:'2-1', title:'追回糕盒', tip:'點心鬼沿原路抱走供品，跑出入口才會扣。用珍奶把牠引進遠路，來回各餵一次。', must:['boba','cutlet','ice','tanghulu','egg','soda'], waves:['bao2/2 &mky4','wtr5 &bao3/1.8','bao4/1.2 &mky10','gho12 &bao6/1.1','bao10/.9 &fat4'], coins:325, hp:1.2, slope:.18, lives:6 },
+    { map:'1-6', title:'雙王夜班', tip:'兩路分頭進場。大肚鬼王先上，最後一波虎姑婆帶著鬼王回來。守住交會點！', must:['boba','cutlet','ice','hotpot','stinky','tanghulu'], waves:['gho12 &mky8','fat4 &ppr18/.3','kng1:a &gho10:b','jsh5 &mky12','ppr25/.25 &fat5','tig1:b &kng1:a'], coins:390, hp:1.35, slope:.25, lives:8, boss:.85 }
+  ] },
+  spring: { name:'年獸回來了', start:'2027-01-30', end:'2027-02-20', dates:'1/30～2/20', skin:'luckyred', levels:[
+    { map:'3-3', title:'年獸回來了', tip:'再戰山城年獸，所有攤位都能選。' }
+  ] },
+  lights: { name:'元宵燈會', start:'2027-02-21', end:'2027-03-07', dates:'2/21～3/7', skin:'lantern27', levels:[
+    { map:'5-2', title:'天燈排排飛', tip:'天燈仔愛辣，會直飛供桌。把麻辣鍋和糖葫蘆擺在飛行路線旁。', must:['hotpot','tanghulu','boba','cutlet','ice'], waves:['gho6','ltn1 gho5','ltn3/1.7 &mky6','ltn6/1.2 &fat3 mky6'], coins:350, hp:1.15, slope:.18, lives:10 },
+    { map:'2-1', title:'糕餅追逐戰', tip:'點心鬼愛甜，抱著糕盒折返時還能追回供品。把珍奶擺在兩條路交會處。', must:['boba','cutlet','ice','tanghulu'], waves:['mky7','bao1 gho4','bao2/2.4 &mky7','wtr5 &bao3/1.9','bao5/1.4 &fat4 mky8'], coins:220, hp:1.12, slope:.18, lives:10 }
+  ] }
+};
+NM.festStage = (id, round = 0) => {
+  const q = NM.FESTIVALS[id].levels[round], st = NM.stageById(q.map);
+  if (!q.waves) return st;
+  return { ...st, ...q, map: st.map, name:q.title, hint:q.tip, unlock:[], lift:null, day:null, was:null, hot:null };
+};
 NM.stageById = id => id === 'endless' ? ENDLESS : STAGES.find(s => s.id === id);
 })(typeof window !== 'undefined' ? window : globalThis);

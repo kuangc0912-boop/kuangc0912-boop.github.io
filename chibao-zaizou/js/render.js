@@ -22,7 +22,7 @@ const WORLD = [
   { ground: '#3d5a6e', shade: '#344f61', light: '#4a6c82', road: '#c9c2b4', curb: '#8a8273', edge: '#1d2e3a', pave: 'rgba(60,70,84,.42)', dusk: '14,22,46', dim: .21, glow: '255,196,120', trees: ['tree', 'bush'], house: 'shop', bits: ['net', 'crate', 'lamp', 'stools', 'crate'] },
 ];
 const HOUSE = { shop: 1, tea: 1, hut: 1, sta: 1, mall: 1 }, GLOWS = { lamp: 1, slamp: 1, sky: 1, vend: 1, ...HOUSE };
-const TALL = { gho: 56, mky: 63, ppr: 53, fat: 67, wtr: 61, jsh: 66, hat: 62, fsh: 58, pky: 62, lin: 70, chr: 56, ons: 60, jlf: 60, jls: 40, eel: 86, shk: 96, kng: 92, tig: 100, nia: 108, tao: 108, wug: 52, ltn: 60, otw: 60, jin: 64, skn: 53, snk: 110, niu: 104 };
+const TALL = { bao: 65, gho: 56, mky: 63, ppr: 53, fat: 67, wtr: 61, jsh: 66, hat: 62, fsh: 58, pky: 62, lin: 70, chr: 56, ons: 60, jlf: 60, jls: 40, eel: 86, shk: 96, kng: 92, tig: 100, nia: 108, tao: 108, wug: 52, ltn: 60, otw: 60, jin: 64, skn: 53, snk: 110, niu: 104 };
 const NOFLIP = { fat: 1, kng: 1, tig: 1 };
 const SHOTNAME = h => h.type === 'boba' ? (h.big ? 'bobaBig' : 'boba') : h.type === 'ice' ? (h.big ? 'iceBig' : 'ice') : h.type === 'sausage' ? (h.spec === 1 ? 'dabao' : 'sausage') : h.type === 'tanghulu' ? (h.spec === 0 ? 'tangBig' : 'tanghulu') : h.type === 'egg' ? (h.spec === 0 ? 'eggBig' : 'egg') : h.type;
 
@@ -32,7 +32,7 @@ class Limiter { constructor() { this.m = {}; } ok(k, t, gap) { if (t - (this.m[k
 class View {
   constructor(cv) {
     this.cv = cv; this.g = cv.getContext('2d'); this.fx = true; this.skin = 'classic';
-    this.sprites = new Map(); this.labels = new Map(); this.S = 48; this.dpr = 1; this.ox = this.oy = 0; this.W = this.H = 1; this.reset();
+    this.sprites = new Map(); this.labels = new Map(); this.S = this.row = 48; this.dpr = 1; this.ox = this.oy = 0; this.W = this.H = 1; this.reset();
   }
   reset() {
     this.t = 0; this.parts = []; this.texts = []; this.rings = []; this.ghosts = []; this.bursts = []; this.motes = [];
@@ -40,24 +40,35 @@ class View {
     this.ways = null; this.wayKey = ''; this.wayT = 0; this.glow = {}; this.toks = new Map(); this.tokA = 0; this.runs = []; this.flow = 0; this.openT = 99; this.air = []; this.hops = []; this.mist = null; this.blown = 0;
   }
   setGame(game) {
-    this.reset(); this.game = game; this.world = WORLD[game.stage.world]; this.makeDecor(); this.makeLanes(); if (this.W > 1) this.paint();
+    this.reset(); this.game = game; this.world = WORLD[game.stage.world];
+    /* 入口與上排格子多的一側留給玩家，同一張地圖不跳邊。 */
+    const busy = side => game.spawns.reduce((n, e) => n + (e.ys[0] < 1.7 && (e.xs[0] < 4) === side ? 8 : 0), 0)
+      + game.plots.filter(p => p.y < 1.1 && (p.x < 4) === side).length;
+    this.comboRight = busy(true) > busy(false);
+    this.makeDecor(); this.makeLanes(); if (this.W > 1) this.paint();
     const w = game.stage.world; for (let i = 0; i < 12; i++) this.motes.push({ x: Math.random() * 8, y: Math.random() * 10, p: Math.random() * 6, v: .5 + Math.random(), w });
     this.warm();
   }
   /* free = 棋盤可以用的區域（扣掉上下的介面） */
   layout(W, H, free, dpr) {
     dpr = clamp(dpr || root.devicePixelRatio || 1, 1, 2);
-    const S = Math.min(free.w / 8, free.h / 10), same = W === this.W && H === this.H && dpr === this.dpr && Math.abs(S - this.S) < .01 && free.x === this.fx0 && free.y === this.fy0;
+    /* 手機優先鋪滿可玩面。只有地面和格距隨比例延伸，角色及文字保持原比例。 */
+    const phone = W <= 600 && H >= W, limit = phone ? 1.25 : 1;
+    const left = phone ? free.trimLeft || 0 : 0, right = phone ? free.trimRight || 0 : 0;
+    const colMax = free.w / (8 - left - right), rowMax = free.h / 10;
+    const S = Math.min(colMax, rowMax * limit), row = Math.min(rowMax, colMax * limit);
+    const ox = free.x + (free.w - S * (8 - left - right)) / 2 - left * S, oy = free.y + (free.h - row * 10) / 2;
+    const same = W === this.W && H === this.H && dpr === this.dpr && Math.abs(S - this.S) < .01 && Math.abs(row - this.row) < .01 && ox === this.ox && oy === this.oy;
     if (same && this.bg) return;
     if (dpr !== this.dpr || Math.abs(S - this.S) > .01) { this.sprites.clear(); this.labels.clear(); }
-    this.W = W; this.H = H; this.dpr = dpr; this.S = S; this.u = S / 64; this.fx0 = free.x; this.fy0 = free.y;
-    this.ox = free.x + (free.w - S * 8) / 2; this.oy = free.y + (free.h - S * 10) / 2;
+    this.W = W; this.H = H; this.dpr = dpr; this.S = S; this.row = row; this.u = Math.min(S, row) / 64; this.phone = phone; this.lightKey = '';
+    this.ox = ox; this.oy = oy;
     this.cv.width = Math.round(W * dpr); this.cv.height = Math.round(H * dpr); this.cv.style.width = W + 'px'; this.cv.style.height = H + 'px';
     if (this.game) this.paint();
   }
   px(x) { return this.ox + x * this.S; }
-  py(y) { return this.oy + y * this.S; }
-  tile(px, py) { return { x: (px - this.ox) / this.S, y: (py - this.oy) / this.S }; }
+  py(y) { return this.oy + y * this.row; }
+  tile(px, py) { return { x: (px - this.ox) / this.S, y: (py - this.oy) / this.row }; }
 
   /* ───────── 快取 ───────── */
   sprite(key, w, h, ax, ay, fn, q = 1.12) {
@@ -122,8 +133,8 @@ class View {
   }
   paint() {
     const { S, dpr, W, H, ox, oy, game, world: w } = this, st = game.stage, k = S * dpr;
-    const c = this.bg = canvas(W * dpr, H * dpr), g = c.getContext('2d'), tf = q => q.setTransform(k, 0, 0, k, ox * dpr, oy * dpr);
-    const x0 = -ox / S, y0 = -oy / S, x1 = (W - ox) / S, y1 = (H - oy) / S, r = new NM.RNG(77 + st.world * 13 + st.map.join('').length);
+    const c = this.bg = canvas(W * dpr, H * dpr), g = c.getContext('2d'), tf = q => q.setTransform(k, 0, 0, this.row * dpr, ox * dpr, oy * dpr);
+    const x0 = -ox / S, y0 = -oy / this.row, x1 = (W - ox) / S, y1 = (H - oy) / this.row, r = new NM.RNG(77 + st.world * 13 + st.map.join('').length);
     tf(g); g.fillStyle = w.ground; g.fillRect(x0, y0, x1 - x0, y1 - y0); g.lineCap = g.lineJoin = 'round';
     this.paintGround(g, r, st.world, x0, y0, x1, y1); this.paintWater(g, st);
     /* 道路：影子 → 深邊 → 路緣 → 路面 → 鋪面紋理 */
@@ -142,7 +153,7 @@ class View {
     /* 棋盤外圍的樹和房子，直接畫死在地面上。緊貼棋盤的那一圈，圖裡已經露出一角，所以位置照圖的 */
     const outer = pic ? pic.ring.slice() : []; for (let y = Math.floor(y0); y <= y1 + 1; y++) for (let x = Math.floor(x0) - 1; x <= x1; x++) {
       if (x >= 0 && x < 8 && y >= 0 && y < 10) continue; if (x >= 0 && x < 8 && y > -2 && y < 0) continue; if (onRail(x, y)) continue; if (pic && x >= -1 && x < 9 && y >= 0 && y < 12) continue;
-      if (game.spawns.some(e => Math.abs(e.ys[0] - (y + .5)) < .9 && (e.xs[0] < 0 ? x < 0 : e.xs[0] > 8 && x > 7)) || game.spawns.some(e => e.ys[0] < 0 && Math.abs(e.xs[0] - (x + .5)) < .9 && y < 0)) continue;
+      if (game.spawns.some(e => Math.abs(e.ys[0] - (y + .5)) < .9 && (e.xs[0] < 0 ? x < 0 : e.xs[0] > 8 && x > 7)) || game.spawns.some(e => Math.abs(e.xs[0] - (x + .5)) < .9 && (e.ys[0] < 0 && y < 0 || e.ys[0] >= 10 && y >= 10))) continue;
       const row = st.map[clamp(y, 0, 9)], edge = row[x < 0 ? 0 : 7]; if (edge === 'W' && (x < 0 || x > 7)) { if (r.chance(.12)) outer.push(['boat', x + .5, y + .7, 1.1, 0]); continue; }
       const v = r.next(); if (v < .4) outer.push([r.pick(w.trees), x + .5 + r.range(-.2, .2), y + .9, r.range(1, 1.25), 0]); else if (v < .5) { const k = r.int(3), full = w.solo && outer.some(o => o[0] === w.house && Math.abs(o[1] - x - .5) < 3 && Math.abs(o[2] - y - .95) < 3); outer.push(full ? [w.trees[0], x + .5, y + .9, 1.1, 0] : [w.house, x + .5, y + .95, 1.5, k]); } /* solo：車站、大樓不要疊成一排 */ else if (v < .66) outer.push([r.pick(w.bits), x + .5, y + .8, .9, 0]);
     }
@@ -202,7 +213,7 @@ class View {
   /* 攤位越多，夜市越亮：地面蓋一層暮色，再用攤位燈光挖開 */
   lights() {
     const G = this.game, key = this.W + 'x' + this.H + this.S + G.stalls.map(s => s.plot.c + ',' + s.plot.r + ',' + s.lv).join(';') + G.props.map(p => p.k === 'chef' && p.on ? 1 : 0).join(''); if (key === this.lightKey) return; this.lightKey = key;
-    const q = .5, c = this.lit || (this.lit = canvas(1, 1)); c.width = Math.ceil(this.W * q); c.height = Math.ceil(this.H * q); const g = c.getContext('2d'), w = this.world, S = this.S * q, X = x => (this.ox + x * this.S) * q, Y = y => (this.oy + y * this.S) * q;
+    const q = .5, c = this.lit || (this.lit = canvas(1, 1)); c.width = Math.ceil(this.W * q); c.height = Math.ceil(this.H * q); const g = c.getContext('2d'), w = this.world, S = this.S * q, X = x => (this.ox + x * this.S) * q, Y = y => this.py(y) * q;
     g.fillStyle = `rgba(${w.dusk},${w.dim})`; g.fillRect(0, 0, c.width, c.height);
     const hole = (x, y, r, a) => { const d = g.createRadialGradient(X(x), Y(y), 0, X(x), Y(y), r * S); d.addColorStop(0, `rgba(0,0,0,${a})`); d.addColorStop(.55, `rgba(0,0,0,${a * .6})`); d.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = d; g.fillRect(X(x) - r * S, Y(y) - r * S, r * S * 2, r * S * 2); };
     const list = [[G.goal.x, G.goal.y, 2.1, .85, w.glow, .2]]; for (const s of G.stalls) list.push([s.x, s.y + .2, 1.5 + s.lv * .22, .95, w.glow, .22 + s.lv * .03]);
@@ -218,7 +229,7 @@ class View {
     for (let i = 0; i < n && this.parts.length < 280; i++) { const a = o.a !== undefined ? o.a + (Math.random() - .5) * (o.fan || 1) : Math.random() * TAU, v = (o.v || 2) * (.4 + Math.random() * .8); this.parts.push({ x: x + (Math.random() - .5) * (o.w || .1), y: y + (Math.random() - .5) * (o.w || .1), vx: Math.cos(a) * v, vy: Math.sin(a) * v - (o.up || 0), g: o.g ?? 5, t: 0, life: (o.life || .5) * (.7 + Math.random() * .6), r: (o.r || .06) * (.6 + Math.random() * .8), c: cs[(Math.random() * cs.length) | 0], k: o.k || 'dot', a: Math.random() * 6, w: (Math.random() - .5) * 12 }); }
   }
   ring(x, y, r, c, o = {}) { this.rings.push({ x, y, r, c, t: 0, life: o.life || .4, w: o.w || .09, fill: o.fill, r0: o.r0 || .15 }); }
-  text(str, x, y, o = {}) { if (this.texts.length > 40) this.texts.shift(); const size = Math.round((o.size || .3) * this.S); this.texts.push({ s: this.label(str, Math.max(11, size), o.c || CREAM, o.line), x, y, t: 0, life: o.life || .9, up: o.up ?? .7, pop: o.pop, icon: o.icon }); }
+  text(str, x, y, o = {}) { if (this.texts.length > 40) this.texts.shift(); const size = Math.round((o.size || .3) * this.S); this.texts.push({ s: this.label(str, Math.max(11, size), o.c || CREAM, o.line), x, y, t: 0, life: o.life || .9, up: o.up ?? .7, pop: o.pop, icon: o.icon, tasteId: o.tasteId }); }
   star(x, y, s, o = {}) { this.bursts.push({ x, y, s, t: 0, life: o.life || .22, a: Math.random() * 6, c: o.c || SUN, c2: o.c2 || '#fff7d0' }); }
   kick(n) { if (this.fx) this.shake = Math.min(9, Math.max(this.shake, n)); }
 
@@ -235,15 +246,28 @@ class View {
       case 'sell': this.burst(e.x, e.y, 12, { c: [SUN, '#fff0b0'], v: 3, up: 2, r: .09, life: .7 }); this.text('+' + e.n, e.x, e.y - .3, { c: SUN, icon: 'coin' }); break;
       case 'guard': this.burst(e.f.x, e.f.y - .5, e.left ? 3 : 10, { c: ['#ffe27a', '#e2b23c'], k: 'sq', v: 2.4, life: .6 }); if (!e.left) this.text('符掉了！', e.f.x, e.f.y - .9, { size: .26, c: '#ffe27a' }); break;
       case 'pop': this.ring(e.f.x, e.f.y - .2, .7, '#bff0ff', { life: .3 }); this.burst(e.f.x, e.f.y - .2, 8, { c: '#dff8ff', v: 3, life: .4 }); break;
-      case 'bite': if (e.quiet) break; e.f._fl = e.fl; if (L.ok('b' + e.f.id, T, .07)) this.burst(e.f.x, e.f.y - .22, e.love ? 4 : 2, { c: [flc(e.fl), '#fff4de'], v: 1.8, up: 1, r: .055, life: .4 }); if (e.love && !(e.f.burp > 0) && L.ok('love' + e.f.id, T, 1.1)) this.text('愛吃！', e.f.x + (e.f.boss ? e.f.x > 5.5 ? -1.05 : 1.05 : .1), e.f.y - .75, { size: .23, c: flc(e.fl), life: .6, up: .4 }); if (e.big && L.ok('big', T, .05)) this.star(e.f.x, e.f.y - .2, .7); break;
+      case 'bite': {
+        if (e.quiet) break;
+        const f = e.f, c = flc(e.fl), match = e.fl && (f.def.picky ? f.crave : f.love) === e.fl;
+        f._fl = e.fl;
+        if (L.ok('b' + f.id, T, .07)) this.burst(f.x, f.y - .22, match ? 4 : 2, { c: [c, '#fff4de'], k: match ? 'star' : 'dot', v: 1.8, up: 1, r: match ? .08 : .055, life: .4 });
+        if (match && this.fx && !this.plain && L.ok('taste', T, .1)) this.ring(f.x, f.y - (f.boss ? .6 : .28), f.boss ? 1.03 : .64, c, { life: .25, w: .075, r0: .31 });
+        if (match && !f.gone && !(f.burp > 0) && L.ok('love' + f.id, T, 1.1) && L.ok('tasteWord', T, .36)) this.text('愛吃！', f.x + (f.x > 4 ? -1 : 1) * (f.boss ? 1.05 : .55), f.y - .75, { size: .28, c, life: .6, up: .4, tasteId: f.id });
+        if (e.big && L.ok('big', T, .05)) this.star(f.x, f.y - .2, .7);
+        break;
+      }
       case 'react': this.onReact(e); break;
       case 'tip': this.text('+' + e.n, e.x, e.y - .5, { c: SUN, size: .27, icon: 'coin' }); break;
       case 'freeze': this.burst(e.f.x, e.f.y - .2, 7, { c: ['#dff8ff', '#8fd3ee'], k: 'shard', v: 2.4, life: .5, r: .09 }); break;
+      case 'packed': if (L.ok('box',T,.8)) this.text('快追回供品！', e.f.x, e.f.y-1.25, { c:SUN, life:1.1, size:.32 }); break;
+      case 'recovered': this.text('追回來了！', e.f.x, e.f.y-1.4, { c:'#91ffe2', life:1, size:.3 }); break;
       case 'fed': {
-        this.ghosts.push({ type: e.type, x: e.x, y: e.y, t: 0, life: e.boss ? 2.4 : .95 + Math.random() * .25, boss: e.boss, sw: Math.random() * 6, dir: Math.random() < .5 ? -1 : 1 }); this.burst(e.x, e.y - .2, e.boss ? 40 : 5, { c: e.boss ? [SUN, RED, '#fff', '#3bb79a', '#ff9dbd'] : [SUN, '#fff4de'], k: e.boss ? 'sq' : 'dot', v: e.boss ? 5 : 2, up: 1.5, life: e.boss ? 1.4 : .5, r: e.boss ? .1 : .06 });
-        if (e.n) this.text('+' + e.n, e.x, e.y - .55, { c: SUN, size: e.boss ? .46 : .27, icon: 'coin', life: e.boss ? 1.6 : .75 }); if (e.boss) { this.kick(8); this.ring(e.x, e.y, 3.2, SUN, { life: .8, w: .16 }); this.text('嗝～～～', e.x, e.y - 1.5, { size: .6, life: 1.8, pop: 1 }); } else if (!this.plain && (e.type === 'fat' || (e.type !== 'ppr' && L.ok('burp', T, 1.6)))) this.text('嗝～', e.x + .35, e.y - .95, { size: .24, life: .8 }); break;
+        /* 剛好餵飽時，讓愛心取代同一隻妖怪先前的口味提示。 */
+        if (e.f) for (let i = this.texts.length - 1; i >= 0; i--) if (this.texts[i].tasteId === e.f.id) this.texts.splice(i, 1);
+        this.ghosts.push({ type: e.type, x: e.x, y: e.y, t: 0, loved: e.loved && this.fx && !this.plain && (e.boss || L.ok('heart', T, .18)), life: e.boss ? 2.4 : .95 + Math.random() * .25, boss: e.boss, sw: Math.random() * 6, dir: Math.random() < .5 ? -1 : 1 }); this.burst(e.x, e.y - .2, e.boss ? 40 : 5, { c: e.boss ? [SUN, RED, '#fff', '#3bb79a', '#ff9dbd'] : [SUN, '#fff4de'], k: e.boss ? 'sq' : 'dot', v: e.boss ? 5 : 2, up: 1.5, life: e.boss ? 1.4 : .5, r: e.boss ? .1 : .06 });
+        if (e.n) this.text('+' + e.n, e.x + (e.x > 4 ? -.68 : .68), e.y - .32, { c: SUN, size: e.boss ? .46 : .27, icon: 'coin', life: e.boss ? 1.6 : .75 }); if (e.boss) { this.kick(8); this.ring(e.x, e.y, 3.2, SUN, { life: .8, w: .16 }); this.text('嗝～～～', e.x, e.y - 1.5, { size: .6, life: 1.8, pop: 1 }); } else if (!this.plain && !e.loved && (e.type === 'fat' || (e.type !== 'ppr' && L.ok('burp', T, 1.6)))) this.text('嗝～', e.x + .35, e.y - .95, { size: .24, life: .8 }); break;
       }
-      case 'combo': this.text(`連續餵飽 ${e.n} 隻！`, e.x, e.y - 1.1, { size: .4, c: '#fff', line: RED, life: 1.3, pop: 1 }); this.text('+' + e.coin, e.x, e.y - .6, { c: SUN, icon: 'coin', life: 1.2 }); break;
+      case 'combo': this.text('+' + e.coin, e.x, e.y - 1.35, { c: SUN, size: .37, icon: 'coin', life: 1.2, pop: 1 }); break;
       case 'burp': this.ring(e.x, e.y, 1.15, '#a6d43e', { life: .4, fill: 'rgba(150,200,50,.28)', w: .12 }); this.burst(e.x, e.y, 8, { c: ['#a6d43e', '#d6ee8a'], k: 'puff', v: 2, g: -1, r: .13, life: .6 }); break;
       case 'twin': this.text('買一送一', e.s.x, e.s.y - 1, { size: .22, life: .6, c: '#d8c1ff' }); break;
       case 'aura': if (e.s.type === 'stinky') { if (L.ok('st' + e.s.id, T, .55)) this.ring(e.s.x, e.s.y, e.s.st.range, '#9ccc3c', { life: .9, w: .07, fill: 'rgba(156,204,60,.10)' }); } else this.burst(e.s.x, e.s.y - .2, 6, { c: ['#fff', '#cdf1ff'], w: e.s.st.range * 1.8, v: .6, g: 1.4, life: .9, r: .06 }); break;
@@ -251,7 +275,9 @@ class View {
       case 'dice': e.s._dice = { d: e.d, t: T, m: e.m }; if (e.m >= 18) { this.text('十八啦！', e.s.x, e.s.y - 1.35, { size: .56, c: SUN, line: RED, life: 1.6, pop: 1 }); this.kick(6); } else this.text('×' + e.m, e.s.x + .42, e.s.y - .95, { size: .3, c: SUN, life: .7, pop: 1 }); break;
       case 'splash': { const c = { boba: '#6b4038', ice: '#bfeaf8', hotpot: '#f0502e', soda: '#6fd3ee', sausage: '#d9503c', egg: '#ffb02e' }[e.type] || CREAM; this.ring(e.x, e.y, e.R, c, { life: .32, w: .1, fill: e.type === 'hotpot' ? 'rgba(240,70,40,.30)' : e.type === 'ice' ? 'rgba(200,240,255,.35)' : null }); this.burst(e.x, e.y, e.big ? 14 : 6, { c: [c, '#fff'], v: e.big ? 4.4 : 3, up: 1.2, life: .45, r: e.big ? .1 : .07 }); if (e.big) { this.star(e.x, e.y, 1.6, { c, c2: '#fff', life: .28 }); this.kick(4); } break; }
       case 'bounce': this.ring(e.x, e.y, .34, '#bff0ff', { life: .18, w: .06 }); break;
-      case 'crack': this.ring(e.x, e.y, 1.35, RED, { life: .5, w: .1 }); break;
+      case 'crack': this.ring(e.x, e.y, 1.35, RED, { life: .5, w: .1 });
+        if (this.festival && this.fx) { this.burst(e.x, e.y, 24, { c: [RED, SUN, '#fff1ae'], k: 'star', v: 4, life: .68, r: .12 }); this.ring(e.x, e.y, 1.1, SUN, { life: .38, w: .06 }); }
+        break;
       case 'bang': this.star(e.x, e.y - .1, 1.25, { c: '#ff8a2e', c2: '#fff3a0', life: .2 }); this.burst(e.x, e.y, 9, { c: [RED, '#ff7b4f', SUN], k: 'sq', v: 5, up: 1.5, life: .8, r: .075 }); this.burst(e.x, e.y, 2, { c: 'rgba(230,220,220,.65)', k: 'puff', v: .7, g: -1.2, r: .2, life: .9 }); this.kick(5); break;
       case 'extra': e.s._pop = T; this.ring(e.s.x, e.s.y, 1.1, '#58c36a', { life: .5, w: .12 }); this.text('加菜！', e.s.x, e.s.y - 1, { size: .36, c: '#b9f5c0', pop: 1, life: 1 }); break;
       case 'level': this.text(`${e.h.def.name} ${e.h.lv} 級`, e.h.x, e.h.y - 1.05, { size: .26, c: '#bfe3ff', life: 1.2, pop: 1 }); this.ring(e.h.x, e.h.y + .1, .7, '#8fc8ff', { life: .5 }); break;
@@ -295,7 +321,7 @@ class View {
       case 'ticket': this.kick(5); this.ring(x, y, NM.ITEMS.ticket.r, SUN, { life: .55, w: .16, fill: 'rgba(255,220,120,.25)' }); this.text(`送回 ${e.n} 隻，再吃一次！`, clamp(x, 2, 6), y - 1.1, { size: .4, c: SUN, line: RED, life: 1.5, pop: 1 }); break;
       case 'candy': this.burst(x, y, 12, { c: ['#ffb84a', '#d97a14', '#ffe0a0'], v: 2.6, up: 1.4, life: .6, r: .09 }); this.ring(x, y, .9, '#ffb84a', { life: .4 }); break;
       case 'ring': this.kick(5); this.star(x, y, 2, { life: .34 }); this.burst(x, y, 16, { c: ['#e8d8b8', '#cdbb95'], k: 'puff', v: 3, g: 0, r: .14, life: .6 }); this.text('圓環蓋好了！', clamp(x, 1.6, 6.4), y - .95, { size: .36, c: SUN, life: 1.4, pop: 1 }); this.wayT = 0; break;
-      case 'stand': { const c = Math.floor(x), r = Math.floor(y), p = this.game.plotAt[c + ',' + r]; this.clearTile(c, r); if (p && this.bg) { const g = this.bg.getContext('2d'), k = this.S * this.dpr; g.setTransform(k, 0, 0, k, this.ox * this.dpr, this.oy * this.dpr); this.paintPlot(g, p); } this.star(x, y, 1.4, { life: .3 }); this.burst(x, y, 12, { c: ['#c99a69', '#fff4de'], k: 'puff', v: 2.4, g: 0, r: .12, life: .5 }); this.text('多一格！', x, y - .8, { size: .34, c: '#b9f5c0', life: 1.3, pop: 1 }); break; }
+      case 'stand': { const c = Math.floor(x), r = Math.floor(y), p = this.game.plotAt[c + ',' + r]; this.clearTile(c, r); if (p && this.bg) { const g = this.bg.getContext('2d'), k = this.S * this.dpr; g.setTransform(k, 0, 0, this.row * this.dpr, this.ox * this.dpr, this.oy * this.dpr); this.paintPlot(g, p); } this.star(x, y, 1.4, { life: .3 }); this.burst(x, y, 12, { c: ['#c99a69', '#fff4de'], k: 'puff', v: 2.4, g: 0, r: .12, life: .5 }); this.text('多一格！', x, y - .8, { size: .34, c: '#b9f5c0', life: 1.3, pop: 1 }); break; }
       case 'lucky': this.star(4, 4.6, 2.4, { life: .4 }); this.burst(4, 4.6, 26, { c: [SUN, RED, '#fff0b0'], k: 'sq', v: 4.6, up: 2, life: 1, r: .1 }); this.text('+' + NM.ITEMS.lucky.coins, 4, 4, { size: .62, c: SUN, line: RED, icon: 'coin', life: 1.6, pop: 1 }); break;
     }
   }
@@ -328,7 +354,7 @@ class View {
     for (const e of G.spawns) list.push(e.ys[0] < 0 ? .94 : e.ys[0] + .1, 5, e);
     const n = list.length / 3, idx = this._idx || (this._idx = []); idx.length = 0; for (let i = 0; i < n; i++) idx.push(i); idx.sort((a, b) => list[a * 3] - list[b * 3]);
     for (const i of idx) { const o = list[i * 3 + 2]; switch (list[i * 3 + 1]) { case 0: this.blit(this.decorSprite(o.name, o.v), this.px(o.x), this.py(o.y), o.s * o.flip, o.s, o.name === 'wisp' ? Math.sin(t * 2 + o.x) * .1 : 0); break; case 1: this.drawStall(o, t); break; case 2: this.drawFoe(o, t); break; case 3: this.drawHero(o, t); break; case 4: this.drawTable(); break; case 5: this.drawGate(o); break; case 6: this.drawProp(o, t, ui); break; case 7: this.drawTrain(o); break; case 8: this.blit(this.decorSprite('onsen', 0), this.px(o.x), this.py(o.y + .2)); } }
-    this.base(); for (const h of G.shots) this.drawShot(h); this.base(); this.drawFog(dt, t); this.drawRain(dt, t); this.drawSigns(dt, t); this.drawTags(t); this.drawFx(dt); if (this.fx) this.drawMotes(dt, t); this.drawAim(t, ui);
+    this.base(); for (const h of G.shots) this.drawShot(h); this.base(); this.drawFog(dt, t, ui); this.drawRain(dt, t); this.plotMarks(ui); this.drawSigns(dt, t); this.drawTags(t); this.drawFx(dt); if (this.fx) this.drawMotes(dt, t); this.drawCombo(ui); this.drawAim(t, ui);
     if (this.flash > 0) { this.flash = Math.max(0, this.flash - dt * 2.4); g.setTransform(this.dpr, 0, 0, this.dpr, 0, 0); const v = g.createRadialGradient(this.W / 2, this.H / 2, Math.min(this.W, this.H) * .3, this.W / 2, this.H / 2, Math.max(this.W, this.H) * .7); v.addColorStop(0, 'rgba(229,40,40,0)'); v.addColorStop(1, `rgba(229,40,40,${this.flash * .55})`); g.fillStyle = v; g.fillRect(0, 0, this.W, this.H); }
   }
   /* 陣雨：下大雨時畫斜斜的雨絲，停了慢慢淡掉 */
@@ -336,16 +362,19 @@ class View {
     const G = this.game; if (!G.stage.rain) return; this.wet = clamp((this.wet || 0) + (G.pour ? dt * 1.5 : -dt * .8), 0, 1); if (this.wet < .02) return;
     const g = this.g, S = this.S, n = this.fx ? 90 : 40; g.save(); g.strokeStyle = `rgba(210,232,250,${.5 * this.wet})`; g.lineWidth = Math.max(1, S * .025); g.beginPath();
     for (let i = 0; i < n; i++) { const x = ((i * 97.3 + t * 2.2) % 9.6) - .8, y = ((i * 53.7 + t * 11 * (1 + (i % 3) * .2)) % 11.2) - .6; g.moveTo(this.px(x), this.py(y)); g.lineTo(this.px(x - .12), this.py(y + .45)); }
-    g.stroke(); g.fillStyle = `rgba(20,40,70,${.14 * this.wet})`; g.fillRect(this.px(-1), this.py(-1), S * 10, S * 12); g.restore();
+    g.stroke(); g.fillStyle = `rgba(20,40,70,${.14 * this.wet})`; g.fillRect(this.px(-1), this.py(-1), S * 10, this.row * 12); g.restore();
   }
   /* 霧：一團一團慢慢飄。風扇一開就往外吹散，頭目噴熱氣的時候變濃 */
-  drawFog(dt, t) {
+  drawFog(dt, t, ui) {
     const G = this.game, to = [0, .46, .8][G.mist]; if (this.mist === null) this.mist = to; this.mist += clamp(to - this.mist, -dt * .9, dt * 1.1); this.blown = clamp(this.blown + (G.blow ? dt * 1.4 : -dt * .5), 0, 1); if (this.mist < .01) return;
     const g = this.g, S = this.S, k = this.blown, F = G.props.find(p => p.k === 'fan') || { x: 4, y: 5 }, m = this.sprite('mist', 128, 128, 64, 64, q => { const l = q.createRadialGradient(0, 0, 0, 0, 0, 62); l.addColorStop(0, 'rgba(232,244,248,.95)'); l.addColorStop(.5, 'rgba(226,240,246,.55)'); l.addColorStop(1, 'rgba(222,238,246,0)'); q.fillStyle = l; q.fillRect(-64, -64, 128, 128); }, .5);
-    const x0 = -this.ox / S - 1.5, w = this.W / S + 3, y0 = -this.oy / S - 1, h = this.H / S + 2, n = Math.min(30, Math.round(w * h / 8)), T = this.fx ? t : 0;
+    const x0 = -this.ox / S - 1.5, w = this.W / S + 3, y0 = -this.oy / this.row - 1, h = this.H / this.row + 2, n = Math.min(30, Math.round(w * h / 8)), T = this.fx ? t : 0;
     /* 先在小畫布上把霧疊好，再放大貼上去一次：疊很多層也不會拖慢手機 */
     const Q = 6, c = this.fogC || (this.fogC = document.createElement('canvas')), cw = Math.ceil(this.W / Q), ch = Math.ceil(this.H / Q); if (c.width !== cw || c.height !== ch) { c.width = cw; c.height = ch; } const f = c.getContext('2d'); f.globalAlpha = 1; f.clearRect(0, 0, cw, ch);
-    for (let i = 0; i < n; i++) { const a = i * .618034 % 1, b = (i * .754878 + .3) % 1, v = .12 + .1 * (i * .37 % 1); let x = x0 + ((a * w + T * v) % w), y = y0 + b * h + Math.sin(T * .3 + i * 2) * .3; const e = Math.min(1, (x - x0) / 1.2, (x0 + w - x) / 1.2); if (k > 0) { const dx = x - F.x, dy = y - F.y, d = Math.hypot(dx, dy) || 1; x += dx / d * k * 4; y += dy / d * k * 4; } const z = S * (3.6 + 1.8 * (i * .53 % 1)); f.globalAlpha = clamp(this.mist * e * (.62 + .2 * Math.sin(T * .5 + i)), 0, 1); f.drawImage(m.c, (this.px(x) - z / 2) / Q, (this.py(y) - z * .34) / Q, z / Q, z * .68 / Q); } g.drawImage(c, 0, 0, cw * Q, ch * Q);
+    for (let i = 0; i < n; i++) { const a = i * .618034 % 1, b = (i * .754878 + .3) % 1, v = .12 + .1 * (i * .37 % 1); let x = x0 + ((a * w + T * v) % w), y = y0 + b * h + Math.sin(T * .3 + i * 2) * .3; const e = Math.min(1, (x - x0) / 1.2, (x0 + w - x) / 1.2); if (k > 0) { const dx = x - F.x, dy = y - F.y, d = Math.hypot(dx, dy) || 1; x += dx / d * k * 4; y += dy / d * k * 4; } const z = S * (3.6 + 1.8 * (i * .53 % 1)); f.globalAlpha = clamp(this.mist * e * (.62 + .2 * Math.sin(T * .5 + i)), 0, 1); f.drawImage(m.c, (this.px(x) - z / 2) / Q, (this.py(y) - z * .34) / Q, z / Q, z * .68 / Q); }
+    const focus = ui && (ui.drag || ui.arm || ui.sel || ui.plot);
+    g.save(); if (this.phone && focus) g.globalAlpha = .42;
+    g.drawImage(c, 0, 0, cw * Q, ch * Q); g.restore();
   }
   /* ───────── 地圖機關 ───────── */
   drawProp(p, t, ui) {
@@ -387,7 +416,27 @@ class View {
   /* ───────── 路線指引 ─────────
    * 亮的路：接下來的妖怪會走。暗的路：沒人走。岔路口貼著妖怪的頭像，誰走哪邊一眼就懂。
    * 拖著攤位找位置時也會一起重算，所以看得到妖怪被香味引過來。 */
+  /* 同一路徑會經過兩次的十字路口，兩個方向的箭頭在正中央淡出。 */
+  crossFade(o) {
+    for (const p of this.crossings) {
+      const d = Math.max(Math.abs(o.x - p.x), Math.abs(o.y - p.y));
+      if (d < .55) return clamp((d - .31) / .24, 0, 1);
+    }
+    return 1;
+  }
   makeLanes() {
+    this.crossings = [];
+    for (const { p } of Object.values(this.game.stage.edges)) {
+      const seen = new Set();
+      for (let i = 1; i < p.length; i++) {
+        const [x, y] = p[i - 1], dx = p[i][0] - x, dy = p[i][1] - y;
+        for (let k = 0; k < Math.max(Math.abs(dx), Math.abs(dy)); k++) {
+          const c = x + Math.sign(dx) * k, r = y + Math.sign(dy) * k, key = c + ',' + r;
+          if (seen.has(key)) this.crossings.push({ x: c + .5, y: r + .5 });
+          seen.add(key);
+        }
+      }
+    }
     const G = this.game, D = {}; this.lane = {}; this.dist = D; this.joins = {}; for (const id in G.edges) for (const n of G.edges[id].next) this.joins[n.id] = (this.joins[n.id] || 0) + 1; const walk = (e, d) => { if (D[e.id] !== undefined) return; D[e.id] = d; for (const n of e.next) walk(n, d + e.len); }; for (const e of G.spawns) walk(e, 0);
     for (const id in G.edges) { const e = G.edges[id], p = this.lane[id] = new Path2D(), pad = Math.round(.44 / (e.len / (e.n - 1))), i0 = G.spawns.includes(e) ? 0 : pad, i1 = e.next.length ? e.n - 1 - pad : e.n - 1; p.moveTo(e.xs[i0], e.ys[i0]); for (let i = i0 + 1; i <= i1; i++) p.lineTo(e.xs[i], e.ys[i]); }
   }
@@ -423,10 +472,10 @@ class View {
   drawWays(dt, t, ui) {
     this.seeWays(dt, ui); const g = this.g, S = this.S, G = this.game, lit = this.ways.lit, k = S * this.dpr, over = G.phase === 'won' || G.phase === 'lost'; this.openT += dt;
     let dark = false; for (const id in G.edges) { const to = lit[id] > 0 || over ? 1 : 0, v = this.glow[id] ?? to; this.glow[id] = v + clamp(to - v, -dt * 4, dt * 4); if (this.glow[id] < 1) dark = true; }
-    if (dark) { g.setTransform(k, 0, 0, k, (this.ox + this.sx) * this.dpr, (this.oy + this.sy - S * .03) * this.dpr); g.lineCap = 'butt'; g.lineJoin = 'round'; g.lineWidth = .76; for (const id in G.edges) if (this.glow[id] < 1) { g.strokeStyle = `rgba(26,17,46,${.56 * (1 - this.glow[id])})`; g.stroke(this.lane[id]); } this.base(); }
+    if (dark) { g.setTransform(k, 0, 0, this.row * this.dpr, (this.ox + this.sx) * this.dpr, (this.oy + this.sy - this.row * .03) * this.dpr); g.lineCap = 'butt'; g.lineJoin = 'round'; g.lineWidth = .76; for (const id in G.edges) if (this.glow[id] < 1) { g.strokeStyle = `rgba(26,17,46,${.56 * (1 - this.glow[id])})`; g.stroke(this.lane[id]); } this.base(); }
     if (this.air.length && !over) { g.lineCap = 'round'; g.setLineDash([S * .02, S * .22]); g.lineDashOffset = this.fx ? -t * S * .55 : 0; for (const [c, w] of [['rgba(60,24,10,.5)', .15], ['#ffd08a', .085]]) { g.strokeStyle = c; g.lineWidth = S * w; g.beginPath(); for (const e of this.air) { g.moveTo(this.px(e.xs[0]), this.py(e.ys[0])); g.lineTo(this.px(e.xs[e.n - 1]), this.py(e.ys[e.n - 1])); } g.stroke(); } g.setLineDash([]); }
     const many = G.forks.length > 0 || G.spawns.length > 1, want = over ? 0 : G.phase === 'build' ? (many || G.wave === 0 ? .92 : 0) : this.openT < 2.6 ? .92 : many ? .34 : 0; this.flow += (want - this.flow) * Math.min(1, dt * 4 + (this.t < .1 ? 1 : 0)); if (this.flow < .02) return;
-    const s = this.chev(), GAP = .8, o = this._o || (this._o = {}); for (const id in G.edges) { if (!(lit[id] > 0)) continue; const e = G.edges[id], a = this.flow * this.glow[id]; let d = ((this.fx ? t * .85 : 0) - this.dist[id]) % GAP; if (d < 0) d += GAP; const end = e.len - (e.next.length === 1 && this.joins[e.next[0].id] > 1 ? .42 : 0); for (; d < end; d += GAP) { NM.edgeAt(e, d, o); if (o.y > -.4 && o.y < 10.2 && o.x > -.4 && o.x < 8.4) this.blit(s, this.px(o.x), this.py(o.y - .03), 1, 1, Math.atan2(o.dy, o.dx), a); } } this.base();
+    const s = this.chev(), GAP = .8, o = this._o || (this._o = {}); for (const id in G.edges) { if (!(lit[id] > 0)) continue; const e = G.edges[id], a = this.flow * this.glow[id]; let d = ((this.fx ? t * .85 : 0) - this.dist[id]) % GAP; if (d < 0) d += GAP; const end = e.len - (e.next.length === 1 && this.joins[e.next[0].id] > 1 ? .42 : 0); for (; d < end; d += GAP) { NM.edgeAt(e, d, o); if (o.y > -.4 && o.y < 10.2 && o.x > -.4 && o.x < 8.4) this.blit(s, this.px(o.x), this.py(o.y - .03), 1, 1, Math.atan2(o.dy * this.row, o.dx * S), this.crossings.length ? a * this.crossFade(o) : a); } } this.base();
   }
   /* 角色上面：頭像牌、沒人走的牌子、開始時帶路的頭像 */
   drawSigns(dt, t) {
@@ -448,17 +497,17 @@ class View {
   }
   drawPlots(t, ui) {
     const g = this.g, S = this.S, G = this.game, need = ui.arm && (ui.arm.k === 'build' || ui.arm.k === 'hand') || ui.drag && ui.drag.on && ui.drag.k !== 'spell', pulse = .5 + .5 * Math.sin(t * 5);
-    const box = (p, c, w, fill) => { const a = S * (.43 + .02 * pulse), x = this.px(p.x), y = this.py(p.y + .02); g.beginPath(); g.roundRect ? g.roundRect(x - a, y - a, a * 2, a * 2, S * .13) : g.rect(x - a, y - a, a * 2, a * 2); if (fill) { g.fillStyle = fill; g.fill(); } g.lineWidth = w; g.strokeStyle = c; g.stroke(); };
+    const box = (p, c, w, fill) => { const a = S * (.43 + .02 * pulse), x = this.px(p.x), y = this.py(p.y + .02); g.beginPath(); const h = a * this.row / S; g.roundRect ? g.roundRect(x - a, y - h, a * 2, h * 2, S * .13) : g.rect(x - a, y - h, a * 2, h * 2); if (fill) { g.fillStyle = fill; g.fill(); } g.lineWidth = w; g.strokeStyle = c; g.stroke(); };
     if (need) for (const p of G.plots) {
       if (ui.drag && ui.drag.s && ui.drag.s.plot === p) { box(p, 'rgba(255,255,255,.5)', 2); continue; }
-      let ok = !p.stall, c = '#fff6e2', fill = `rgba(255,240,190,${.16 + .16 * pulse})`; if (p.stall) { const h = ui.drag && ui.drag.s ? G.dropKind(ui.drag.s, p.c, p.r) : null, hd = (ui.arm && ui.arm.k === 'hand' || ui.drag && ui.drag.k === 'hand') && G.hand && p.stall.type === G.hand.type && p.stall.lv === G.hand.lv && !p.stall.freeSpec; if (h === 'merge' || hd) { ok = true; c = SUN; fill = `rgba(255,200,50,${.3 + .25 * pulse})`; } else if (h === 'swap') { ok = true; c = '#8fd3ff'; fill = null; } }
+      let ok = !p.stall, c = '#fff6e2', fill = `rgba(255,240,190,${.16 + .16 * pulse})`; if (p.stall) { const h = ui.drag && ui.drag.s ? G.dropKind(ui.drag.s, p.c, p.r) : null, hd = (ui.arm && ui.arm.k === 'hand' || ui.drag && ui.drag.k === 'hand') && G.hand && G.hand.lv < G.cap && p.stall.type === G.hand.type && p.stall.lv === G.hand.lv && !p.stall.freeSpec; if (h === 'merge' || hd) { ok = true; c = SUN; fill = `rgba(255,200,50,${.3 + .25 * pulse})`; } else if (h === 'swap') { ok = true; c = '#8fd3ff'; fill = null; } }
       if (ok) box(p, c, S * .05, fill);
     }
     if (ui.plot && !ui.plot.stall) box(ui.plot, SUN, S * .07, 'rgba(255,220,110,.35)');
     if (ui.sel && !ui.sel.sold) this.range(ui.sel.x, ui.sel.y, ui.sel.st.range, ui.sel.def.fl ? FL[ui.sel.def.fl].color : '#d8c1ff', t);
     if (ui.hint) { const p = ui.hint; box(p, SUN, S * .08, `rgba(255,214,90,${.25 + .3 * pulse})`); }
   }
-  range(x, y, r, c, t) { const g = this.g, X = this.px(x), Y = this.py(y); g.beginPath(); g.arc(X, Y, r * this.S, 0, TAU); g.fillStyle = 'rgba(255,248,225,.13)'; g.fill(); g.lineWidth = this.S * .075; g.strokeStyle = 'rgba(43,26,46,.45)'; g.stroke(); g.lineWidth = this.S * .045; g.strokeStyle = c; g.setLineDash([this.S * .2, this.S * .13]); g.lineDashOffset = -t * this.S * .3; g.stroke(); g.setLineDash([]); }
+  range(x, y, r, c, t) { const g = this.g, X = this.px(x), Y = this.py(y); g.beginPath(); g.ellipse(X, Y, r * this.S, r * this.row, 0, 0, TAU); g.fillStyle = 'rgba(255,248,225,.13)'; g.fill(); g.lineWidth = this.S * .075; g.strokeStyle = 'rgba(43,26,46,.45)'; g.stroke(); g.lineWidth = this.S * .045; g.strokeStyle = c; g.setLineDash([this.S * .2, this.S * .13]); g.lineDashOffset = -t * this.S * .3; g.stroke(); g.setLineDash([]); }
   drawZones(t) {
     const g = this.g, S = this.S;
     for (const z of this.game.zones) {
@@ -503,6 +552,7 @@ class View {
     if (f.leap > 0) { lift += Math.sin((.45 - f.leap) / .45 * Math.PI) * .55; rot = -.25 * f.face; } if (f.dash > 0) { rot = .16 * f.face; if (this.fx && Math.random() < .5) this.burst(f.x - f.face * .3, f.y + .15, 1, { c: '#e8d8b8', k: 'puff', v: .8, g: 0, r: .16, life: .4 }); }
     if (f.wind > 0) { const k = 1 - f.wind / .9; sx *= 1 + .1 * k; sy *= 1 - .08 * k + Math.sin(t * 50) * .02; }
     const bt = f.biteT < .16 ? 1 - f.biteT / .16 : 0; sx *= (1 + .3 * full) * (1 + .09 * bt); sy *= (1 + .09 * full) * (1 - .05 * bt); if (f.hid) a *= f.seen > 0 ? .5 : .2; if (f.stun > 0) rot += Math.sin(t * 9) * .05;
+    if (this.phone) { const zoom = f.boss ? 1.12 : 1.23; sx *= zoom; sy *= zoom; }
     this.base(); this.shadow(x, y, S * (f.boss ? .52 : fly ? .2 : .27) * sx * (1 - lift * .8), .24 * a); if (f.slowT > 0 && !f.hid) { const g = this.g; g.strokeStyle = 'rgba(150,225,250,.75)'; g.lineWidth = S * .045; g.beginPath(); g.ellipse(x, y, S * (f.boss ? .55 : .3), S * (f.boss ? .2 : .12), 0, 0, TAU); g.stroke(); }
     if (D.aura === 'clean') { const g = this.g; g.strokeStyle = `rgba(255,240,170,${.3 + .15 * Math.sin(t * 3)})`; g.lineWidth = S * .04; g.setLineDash([S * .1, S * .12]); g.lineDashOffset = -t * S * .3; g.beginPath(); g.arc(x, y - S * .2, S * 1.6, 0, TAU); g.stroke(); g.setLineDash([]); }
     if (f.held > 0 && f._stuck === 'candy') { const g = this.g; g.fillStyle = 'rgba(242,160,51,.9)'; g.beginPath(); g.ellipse(x, y, S * (f.boss ? .5 : .27), S * (f.boss ? .18 : .1), 0, 0, TAU); g.fill(); } if (f.hot > .35 && !stop && this.fx && Math.random() < f.hot * .14) this.burst(f.x - f.face * .2, f.y + .1, 1, { c: '#e8d8b8', k: 'puff', v: .7, g: 0, r: .1, life: .35 });
@@ -516,6 +566,13 @@ class View {
     if (f.shield > 0) { g.strokeStyle = 'rgba(255,214,226,.95)'; g.fillStyle = 'rgba(255,190,214,.24)'; g.lineWidth = S * .045; g.beginPath(); g.ellipse(x, y - S * .36, S * .4, S * .46, 0, 0, TAU); g.fill(); g.stroke(); }
     if ((f.stun > 0 || burp) && f.frz <= 0) this.stars(x, top + S * .02, t); if (f.hid && f.seen <= 0) return;
     if (f.held > 0 && f._stuck === 'pen') this.put(this.icon('pen'), x + S * (f.boss ? .5 : .28), top + S * .02 + Math.sin(t * 6) * S * .03, this.u * .62);
+    if (f.carry) {
+      g.save(); g.translate(x,y-S*.06); g.scale(S/64,S/64);
+      g.fillStyle='#ffb138'; g.strokeStyle=INK;g.lineWidth=2.2;g.fillRect(-13,-14,26,14);g.strokeRect(-13,-14,26,14);
+      g.fillStyle='#b83239';g.fillRect(-3,-14,6,14);g.fillRect(-13,-10,26,3);
+      g.restore();
+      this.put(this.label('帶走 1',Math.max(12,Math.round(S*.26)),SUN),clamp(x,25,this.W-25),Math.max(this.oy+12,top-S*.51));
+    }
     if (f.loot > 0) this.put(this.tag(String(f.loot), 1, 'coin'), x, top - S * .26, .86);
     if (f.boss && !burp) { const k = clamp(f.hic / f.hicMax, 0, 1); if (k > .02) { const w = S * .9, h = Math.max(4, S * .1), gx = x - w / 2, gy = top - S * .12; g.fillStyle = INK; g.fillRect(gx - 1.5, gy - 1.5, w + 3, h + 3); g.fillStyle = '#49606a'; g.fillRect(gx, gy, w, h); g.fillStyle = '#8ff5dc'; g.fillRect(gx, gy, w * k, h); g.fillStyle = 'rgba(255,255,255,.4)'; g.fillRect(gx, gy, w * k, h * .4); } }
     if (f.wind > 0) { const q = this.label('！', Math.round(S * .7), '#ff6b52', '#fff'); this.put(q, x, top - S * .36, 1 + .15 * Math.sin(t * 30)); }
@@ -530,11 +587,11 @@ class View {
   drawHero(h, t) {
     const S = this.S, x = this.px(h.x), y = this.py(h.y + .24), a = h.atk < .1 ? 1 : h.atk < .22 ? .5 : 0, ride = !!h.ride; let lift = 0, rot = 0; if (h.walk || ride) { lift = h.id === 'cat' ? Math.abs(Math.sin(t * 18)) * .02 : Math.abs(Math.sin(t * 10)) * .07; rot = h.id === 'cat' ? -.06 * h.face : Math.sin(t * 10) * .06; }
     this.base(); const g = this.g; g.fillStyle = 'rgba(80,170,255,.30)'; g.strokeStyle = '#d9efff'; g.lineWidth = S * .04; g.beginPath(); g.ellipse(x, y, S * .34, S * .13, 0, 0, TAU); g.fill(); g.stroke();
-    const sp = this.sprite(`h:${h.id}${a}`, 104, 96, 52, 88, q => A.H[h.id](q, a), 1.2), k = ride ? 1.25 : 1.04; if (ride && this.fx) this.burst(h.x - h.face * .4, h.y + .1, 2, { c: ['#fff', '#bfe3ff'], v: 1, g: 0, life: .35, r: .1, k: 'puff' }); this.blit(sp, x, y - lift * S, k * h.face, k, rot);
+    const sp = this.sprite(`h:${h.id}${a}`, 104, 96, 52, 88, q => A.H[h.id](q, a), 1.2), k = ride ? 1.25 : this.phone ? 1.25 : 1.04; if (ride && this.fx) this.burst(h.x - h.face * .4, h.y + .1, 2, { c: ['#fff', '#bfe3ff'], v: 1, g: 0, life: .35, r: .1, k: 'puff' }); this.blit(sp, x, y - lift * S, k * h.face, k, rot);
     if (h.id === 'cat') return; this.base();
   }
   drawTable() { const G = this.game, k = clamp(G.lives / G.maxLives, 0, 1), n = Math.ceil(k * 6), x = this.px(G.goal.x), y = this.py(G.goal.y + .34); this.hitT += 1 / 60; const q = this.hitT < .35 ? Math.sin(this.hitT * 60) * .06 * (1 - this.hitT / .35) : 0; this.blit(this.sprite('table' + n, 120, 92, 60, 80, g => A.table(g, n / 6)), x, y, .98, .98, q); }
-  drawGate(e) { const x = clamp(e.xs[0], .25, 7.75), top = e.ys[0] < 0; this.blit(this.sprite('gate', 124, 112, 62, 98, g => A.gate(g)), this.px(top ? e.xs[0] : x), this.py(top ? .96 : Math.min(e.ys[0] + .3, 9.92)), .84, .84); }
+  drawGate(e) { const x = clamp(e.xs[0], .25, 7.75), top = e.ys[0] < 0; this.blit(this.sprite('gate', 124, 112, 62, 98, g => A.gate(g)), this.px(top ? e.xs[0] : x), this.py(top ? .96 : e.ys[0] >= 10 ? (this.phone ? 9.70 : 9.84) : Math.min(e.ys[0] + .3, 9.92)), .84, .84); }
 
   drawShot(h) {
     if (h.delay > 0) return; const S = this.S, g = this.g, x = this.px(h.x), y = this.py(h.y) - (h.z || 0) * S, name = SHOTNAME(h); let rot = 0, k = 1; const s = this.sprite('b:' + name, 116, 60, 58, 30, q => A.SHOT[name](q));
@@ -543,6 +600,29 @@ class View {
     if (h.k === 'skewer') { rot = h.a; k = 1.05; g.strokeStyle = 'rgba(255,220,226,.6)'; g.lineWidth = S * .08; g.lineCap = 'round'; g.beginPath(); g.moveTo(x, y); g.lineTo(x - h.dx * S * .8, y - h.dy * S * .8); g.stroke(); }
     this.blit(s, x, y, k, k, rot); this.base();
   }
+  /* 只用遊戲的連續餵飽計時，暫停和加速時同步。擺攤時讓出棋盤。 */
+  drawCombo(ui) {
+    const G = this.game;
+    if (G.combo < 3 || !(G.comboT > 0) || this.plain || ui.drag || ui.arm || ui.sel) return;
+    const g = this.g, gold = G.combo >= 10, ink = gold ? '#852226' : '#25303f', color = gold ? SUN : '#8bf1c9';
+    const size = clamp(Math.round(this.S * .29), 12, 18), label = this.label(`連續餵飽 ${G.combo} 隻`, size, '#fff9df', ink);
+    const w = label.w + 14, h = size * 2.1, edge = Math.max(6, this.ox + 5), left = this.comboRight ? this.W - edge - w : edge, top = this.oy + 5;
+    const time = clamp(G.comboT / 1.5, 0, 1);
+    g.save(); g.setTransform(this.dpr, 0, 0, this.dpr, left * this.dpr, top * this.dpr);
+    g.globalAlpha = this.fx ? Math.min(1, time * 7) : 1;
+    g.beginPath(); if (g.roundRect) g.roundRect(0, 0, w, h, 8); else g.rect(0, 0, w, h);
+    g.fillStyle = ink; g.fill(); g.lineWidth = 1.6; g.strokeStyle = color; g.stroke();
+    g.drawImage(label.c, 7, (h - label.h) / 2 - 2, label.w, label.h);
+    g.fillStyle = '#ffffff40'; g.fillRect(8, h - 6, w - 16, 3);
+    g.fillStyle = color; g.fillRect(8, h - 6, (w - 16) * time, 3); g.restore();
+  }
+  happyHeart() {
+    return this.sprite('fedHeart', 32, 32, 16, 16, g => {
+      g.beginPath(); g.moveTo(0, 12); g.bezierCurveTo(-25, -4, -8, -18, 0, -8); g.bezierCurveTo(8, -18, 25, -4, 0, 12);
+      g.fillStyle = '#ff536b'; g.fill(); g.strokeStyle = '#fff5db'; g.lineWidth = 3; g.stroke();
+      g.fillStyle = 'white'; g.beginPath(); g.arc(-6, -5, 2.5, 0, TAU); g.fill();
+    }, 1.6);
+  }
   drawFx(dt) {
     const g = this.g, S = this.S;
     /* 吃飽飄走的妖怪 */
@@ -550,6 +630,10 @@ class View {
       o.t += dt; const k = o.t / o.life; if (k >= 1) continue; this.ghosts[j++] = o;
       if (o.eat) { const x = lerp(o.x, o.eat.x, k * k), y = lerp(o.y, o.eat.y - .5, k * k), z = 1 - .8 * k; this.blit(this.foeSprite(o.type, 0, 0), this.px(x), this.py(y + .2), z, z, k * 7); continue; }
       const rise = o.boss ? k * k * 3.4 : k * 1.35 + k * k * .6, x = o.x + Math.sin(o.t * 5 + o.sw) * .12 * k * 2, y = o.y - rise, pop = o.t < .16 ? 1 + .25 * Math.sin(o.t / .16 * Math.PI) : 1, a = k > .7 ? (1 - k) / .3 : 1; this.blit(this.foeSprite(o.type, 2, 0), this.px(x), this.py(y + .2), 1.32 * pop, 1.12 * pop, Math.sin(o.t * 4 + o.sw) * .16, a);
+      if (o.loved && this.fx && k < .65) {
+        const side = o.x > 4 ? 1 : -1, z = .9 + .22 * Math.sin(Math.min(1, k * 4) * Math.PI);
+        this.blit(this.happyHeart(), clamp(this.px(x + side * (o.boss ? .9 : .51)), S * .26, this.W - S * .26), Math.max(this.oy + S * .26, this.py(y - (o.boss ? 1.25 : .65) - k * .55)), z, z, side * .19, Math.min(1, (.65 - k) * 5));
+      }
     } this.ghosts.length = j;
     j = 0; for (const o of this.hops) { o.t += dt; const k = o.t / o.life; if (k >= 1 || o.f.gone) continue; this.hops[j++] = o; const q = k * k * (3 - 2 * k), x = lerp(o.x, o.f.x, q), y = lerp(o.y, o.f.y, q), h = Math.sin(k * Math.PI) * (.9 + Math.hypot(o.x1 - o.x, o.y1 - o.y) * .13); this.blit(this.foeSprite(o.type, 1, 0), this.px(x), this.py(y + .2 - h), 1, 1, k * TAU * (o.x1 < o.x ? -1 : 1)); } this.hops.length = j; this.base();
     j = 0; for (const r of this.rings) { r.t += dt; const k = r.t / r.life; if (k >= 1) continue; this.rings[j++] = r; const e = 1 - (1 - k) * (1 - k), R = lerp(r.r0, r.r, e) * S; g.globalAlpha = 1 - k; g.beginPath(); g.arc(this.px(r.x), this.py(r.y), R, 0, TAU); if (r.fill) { g.fillStyle = r.fill; g.fill(); } g.lineWidth = r.w * S * (1 - k * .6); g.strokeStyle = r.c; g.stroke(); } this.rings.length = j; g.globalAlpha = 1;
@@ -569,10 +653,40 @@ class View {
     } g.globalAlpha = 1;
   }
   /* 拖曳中的攤位、待放的法術 */
+  /* 煙霧、棚頂都畫好才補空格標誌。位置跟觸控判定完全一致。 */
+  plotMarks(ui) {
+    if (!this.phone) return;
+    const a = ui.drag || ui.arm, placing = a && ['build','move','hand'].includes(a.k);
+    if (!placing && !this.game.mist) return;
+    const g = this.g, r = Math.max(3.4, Math.min(this.S, this.row) * .112);
+    this.base(); g.save(); g.lineCap = 'round'; g.beginPath();
+    for (const p of this.game.plots) {
+      if (p.stall || p === ui.plot || p === ui.drag?.plot) continue;
+      const x = this.px(p.x), y = this.py(p.y + .02);
+      g.moveTo(x - r, y); g.lineTo(x + r, y); g.moveTo(x, y - r); g.lineTo(x, y + r);
+    }
+    g.strokeStyle = '#322036'; g.lineWidth = r * 1.12; g.stroke();
+    g.strokeStyle = placing ? '#fff5cb' : '#ffffff'; g.lineWidth = r * .54; g.stroke(); g.restore();
+  }
+  /* 落點的框比攤車稍寬，手指擋住中間時還看得見四個角。 */
+  dropMark(p, ok, merge) {
+    const g = this.g, w = this.S * .46, h = this.row * .46, r = Math.min(w,h) * .46;
+    this.base(); g.save(); g.translate(this.px(p.x), this.py(p.y)); g.lineCap = g.lineJoin = 'round'; g.beginPath();
+    for (const x of [-1,1]) for (const y of [-1,1]) {
+      g.moveTo(x * (w-r), y*h); g.lineTo(x*w,y*h); g.lineTo(x*w, y*(h-r));
+    }
+    if (!ok) { g.moveTo(-r,-r); g.lineTo(r,r); g.moveTo(-r,r); g.lineTo(r,-r); }
+    g.lineWidth = Math.max(5, r * .63); g.strokeStyle = '#291b30'; g.stroke();
+    g.lineWidth -= 2.6; g.strokeStyle = ok ? merge ? SUN : '#63ffcb' : '#ff745e'; g.stroke(); g.restore();
+  }
   drawAim(t, ui) {
     const g = this.g, S = this.S, G = this.game, d = ui.drag, a = ui.arm, ptr = ui.ptr;
     const show = (type, lv, spec, x, y, snap) => { const dd = NM.STALLS[type], i = Math.min(lv, 3) - 1, r = G.reach(dd, spec >= 0 ? dd.spec[spec].range : dd.range[i]), p = snap; this.base(); this.range(p ? p.x : this.tile(x, y).x, p ? p.y : this.tile(x, y).y, r, dd.fl ? FL[dd.fl].color : '#d8c1ff', t); this.drawStall({ type, lv, spec, x: 0, y: 0, def: dd, extra: 0, stun: 0, mv: 0 }, t, p ? this.px(p.x) : x, p ? this.py(p.y + .46) : y + S * .46, true); };
-    if (d && d.on && (d.k === 'build' || d.k === 'move' || d.k === 'hand')) { const s = d.k === 'move' ? d.s : d.k === 'hand' ? { type: G.hand.type, lv: G.hand.lv, spec: -1 } : { type: d.type, lv: 1, spec: -1 }; show(s.type, s.lv, s.spec, d.x, d.y, d.plot); const kind = d.k === 'move' && d.plot ? G.dropKind(d.s, d.plot.c, d.plot.r) : null; if (kind) { const q = this.label({ move: '搬到這', merge: '合併！', swap: '互換' }[kind], Math.round(S * .28), kind === 'merge' ? SUN : '#fff'); this.put(q, this.px(d.plot.x), this.py(d.plot.y - 1.12)); } this.base(); }
+    if (d && d.on && (d.k === 'build' || d.k === 'move' || d.k === 'hand')) { const s = d.k === 'move' ? d.s : d.k === 'hand' ? { type: G.hand.type, lv: G.hand.lv, spec: -1 } : { type: d.type, lv: 1, spec: -1 }; show(s.type, s.lv, s.spec, d.x, d.y, d.plot); const kind = d.k === 'move' && d.plot ? G.dropKind(d.s, d.plot.c, d.plot.r) : null; if (this.phone && d.plot) {
+        const p = d.plot, o = p.stall, hd = d.k === 'hand' && o && s.type === o.type && s.lv === o.lv && o.lv < G.cap && !o.freeSpec;
+        this.dropMark(p, !o || !!kind || hd, kind === 'merge' || hd);
+      }
+      if (kind) { const q = this.label({ move: '搬到這', merge: '合併！', swap: '互換' }[kind], Math.round(S * .28), kind === 'merge' ? SUN : '#fff'); this.put(q, this.px(d.plot.x), this.py(d.plot.y < 1.25 && this.phone ? d.plot.y + .85 : d.plot.y - 1.12)); } this.base(); }
     const spell = d && d.on && d.k === 'spell' ? d.id : a && (a.k === 'crack' || a.k === 'extra') ? a.k : null, pt = d && d.on && d.k === 'spell' ? { x: d.x, y: d.y } : ptr;
     if (spell === 'crack' && pt) { const q = this.tile(pt.x, pt.y); this.range(q.x, q.y, 1.35, '#ff7b4f', t); } if (spell === 'extra') for (const s of G.stalls) if (s.def.kind !== 'support') { const X = this.px(s.x), Y = this.py(s.y - 1.05) + Math.sin(t * 6 + s.x) * 3; this.put(this.icon('extra'), X, Y, this.u * .7); }
     if (ui.prop && ui.prop.def.r) this.range(ui.prop.x, ui.prop.y, ui.prop.def.r, '#ff8fb0', t);
@@ -583,7 +697,7 @@ class View {
   /* 道具會落在哪裡：跟引擎用同一個判斷，看到的就是結果 */
   drawItem(id, q, t) {
     const g = this.g, S = this.S, G = this.game, a = q && G.aimItem(id, q.x, q.y), k = .5 + .5 * Math.sin(t * 5); this.base();
-    if (id === 'stand') { const box = (c, r, on) => { const z = S * (.42 + .02 * k), x = this.px(c + .5), y = this.py(r + .52); g.beginPath(); g.roundRect ? g.roundRect(x - z, y - z, z * 2, z * 2, S * .12) : g.rect(x - z, y - z, z * 2, z * 2); g.fillStyle = on ? 'rgba(255,220,110,.6)' : `rgba(150,240,170,${.2 + .22 * k})`; g.fill(); g.lineWidth = S * (on ? .08 : .05); g.strokeStyle = on ? SUN : '#c9ffd2'; g.stroke(); }; for (let r = 0; r < 10; r++) for (let c = 0; c < 8; c++) if (G.freeTile(c, r)) box(c, r, a && a.c === c && a.r === r); }
+    if (id === 'stand') { const box = (c, r, on) => { const z = S * (.42 + .02 * k), x = this.px(c + .5), y = this.py(r + .52); g.beginPath(); const h = z * this.row / S; g.roundRect ? g.roundRect(x - z, y - h, z * 2, h * 2, S * .12) : g.rect(x - z, y - h, z * 2, h * 2); g.fillStyle = on ? 'rgba(255,220,110,.6)' : `rgba(150,240,170,${.2 + .22 * k})`; g.fill(); g.lineWidth = S * (on ? .08 : .05); g.strokeStyle = on ? SUN : '#c9ffd2'; g.stroke(); }; for (let r = 0; r < 10; r++) for (let c = 0; c < 8; c++) if (G.freeTile(c, r)) box(c, r, a && a.c === c && a.r === r); }
     else if (id === 'ticket') { if (q) { this.range(q.x, q.y, NM.ITEMS.ticket.r, a ? SUN : '#cbbfd4', t); if (a) for (const f of a.list) this.put(this.icon('ticket'), this.px(f.x), this.py(f.y) - S * (.95 + .06 * k), this.u * .7); } }
     else if (id === 'candy') { if (a) this.blit(this.sprite('syrup', 112, 84, 56, 44, c => this.syrup(c)), this.px(a.x), this.py(a.y), 1, 1, 0, .72); }
     else if (id === 'ring' && a) this.blit(this.roundabout(), this.px(a.x), this.py(a.y - .02), 1, 1, 0, .78);

@@ -8,7 +8,7 @@ const NM = root.NM, KEY = 'chibao.preview.mobile.1', S = NM.STAGES, OLD = S.filt
 /* 每輪插關只遷移一次，保留老玩家已經到過的下一站。 */
 const KEEPS = [[['1-3', '2-1'], ['2-3', '3-1']], [['3-3', '4-1'], ['4-3', '5-1'], ['5-3', '6-1'], ['6-3', '7-1'], ['7-3', '8-1']]];
 const fresh = () => ({
-  v: 1, stars: {}, hot: {}, tokens: 0, fed: 0, seen: {}, found: {}, perks: {}, skins: ['classic'], skin: 'classic', pro: false, got: { free: 0, pro: 0 },
+  v: 1, festivalMarks: {}, stars: {}, hot: {}, tokens: 0, fed: 0, seen: {}, found: {}, perks: {}, skins: ['classic'], skin: 'classic', pro: false, got: { free: 0, pro: 0 },
   best: 0, daily: { date: '', done: false, best: 0 }, loadout: [], hero: 'ama', diff: 1, set: { music: .5, sfx: .8, mute: false, fx: true, auto: false, speed: 1 }, tut: {}, known: {}, run: null, all: false, wins: 0, t: 0, epoch: 0,
   sign: { date: '', n: 0 }, quest: { date: '', ids: [], n: [0, 0, 0], got: [0, 0, 0], gift: '' }, /* 簽到、今天的三個任務 */
   challenges: {}, keep: {}, kv: KEEPS.length, /* 插入新關卡之前就開放的關卡，不會被鎖回去 */
@@ -56,7 +56,7 @@ const Save = {
   join(a, b) {
     const o = clean(a), p = clean(b); if (o.epoch !== p.epoch) return o;
     for (const k of ['stars', 'hot', 'seen', 'found', 'known', 'tut', 'keep', 'challenges']) for (const i in p[k]) if (!(o[k][i] >= p[k][i])) o[k][i] = p[k][i];
-    o.best = Math.max(o.best, p.best); o.wins = Math.max(o.wins, p.wins); o.skins = [...new Set([...o.skins, ...p.skins])]; return o;
+    o.festivalMarks = { ...p.festivalMarks, ...o.festivalMarks }; o.best = Math.max(o.best, p.best); o.wins = Math.max(o.wins, p.wins); o.skins = [...new Set([...o.skins, ...p.skins])]; return o;
   },
   /* 帳號的進度抵達時玩家正在打：先收在 far，也先不寫回帳號（免得蓋掉它），離開戰鬥再合。own：音量和正在打的那局用這台的 */
   settle(own) {
@@ -90,10 +90,15 @@ const Save = {
   endless() { return this.d.all || !!this.d.stars['1-3']; },
   /* 道具：過了 1-2 才教；今日特餐不能用，大家條件一樣 */
   items(mode) { return mode ? mode.k === 'endless' || mode.k === 'stage' && (mode.i > 1 || !!this.d.stars['1-2']) : this.d.all || !!this.d.stars['1-2']; },
-  festivalOpen(date = this.today()) { return !!NM.festivalDemo || (date >= '2027-01-30' && date <= '2027-02-20'); },
-  festivalPrize() {
-    if (!this.festivalOpen() || this.d.skins.includes('luckyred')) return false;
-    this.d.skins.push('luckyred'); return true;
+  festivalOpen(date = this.today(), id = 'spring') {
+    const a = NM.FESTIVALS[id]; return !!a && (a.permanent || !!NM.festivalDemo || (date >= a.start && date <= a.end));
+  },
+  festivalPrize(m = {}) {
+    const id = m.eventId || 'spring', a = NM.FESTIVALS[id], r = m.round || 0;
+    if (!a || !a.levels[r] || !this.festivalOpen(this.today(), id) && !(m.opened >= a.start && m.opened <= a.end)) return false;
+    const d = this.d; d.festivalMarks[id + r] = 1;
+    if (d.skins.includes(a.skin) || !a.levels.every((_,i) => d.festivalMarks[id + i])) return false;
+    d.skins.push(a.skin); return true;
   },
   dailyOpen() { return this.d.all || !!this.d.stars['1-1']; },
   /* 上次的配置 + 自動補滿 6 攤 */

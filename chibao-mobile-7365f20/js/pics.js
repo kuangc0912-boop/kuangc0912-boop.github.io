@@ -43,5 +43,34 @@ for (const t in A.D) wrap(A.D, t, v => F[`D:${t}:0`] ? `D:${t}:${v | 0}` : 'D:' 
 for (const t in A.PR) wrap(A.PR, t, (on, step) => `P:${t}:${on ? 1 : 0}:${t === 'light' && on ? 0 : step | 0}`);
 /* 攤位三層：攤車 → 棚子（花色只換這層）→ 燈、燈籠、屋頂的食物 */
 wrap(A, 'stall', (t, lv, spec, skin) => [`S:car:${t}:${lv >= 4 ? 1 : 0}`, `S:awn:${skin && skin !== 'classic' ? skin : t}`, `S:top:${t}:${lv >= 4 ? spec === 1 ? '4B' : '4A' : lv}`]);
+/* 最後一層在貼圖和程式繪圖上共用，保留花色與攤位大小。 */
+const cart = A.stall;
+A.stall = function(g,type,lv,spec,skin) {
+  cart(g,type,lv,spec,skin);
+  if (lv < 2) return;
+  g.save(); g.lineJoin='round'; g.lineCap='round';
+  const line=(d,c,w)=>{g.lineWidth=w;g.strokeStyle=c;g.stroke(new Path2D(d))};
+  const shape=(d,c)=>{const p=new Path2D(d);g.fillStyle=c;g.fill(p);line(d,'#3b223a',2.3)};
+  const dot=(x,y,r,c)=>{g.beginPath();g.arc(x,y,r,0,Math.PI*2);g.fillStyle=c;g.fill();g.strokeStyle='#422333';g.lineWidth=1.4;g.stroke()};
+  line('M-23 -28 H23 V-10 H-23Z','#502338',4);
+  line('M-23 -28 H23 V-10 H-23Z',lv>=4?'#ffbc31':'#ffef92',2);
+  for (const x of [-20,20]) dot(x,-19,2.8,'#ff8b40');
+  if (lv>=3) {
+    line('M-32 -54 Q0 -42 32 -54','#382436',2.5);
+    for(let i=-2;i<=2;i++) dot(i*13,-48-i*i,3.8, i%2?'#ff8164':'#fff4a3');
+  }
+  if(lv>=4) for(const side of [-1,1]) {
+    g.save();g.scale(side,1);
+    if(spec===1) {
+      shape('M21 -79 L25 -106 L40 -90 L34 -90 L40 -81Z','#22bfae');
+      line('M27 -96 L32 -87','#fff9c5',3);
+    } else {
+      shape('M16 -79 L22 -105 L28 -91 L40 -99 L34 -78Z','#ffb83f');
+      dot(28,-85,3.8,'#e94942');
+    }
+    g.restore();
+  }
+  g.restore();
+};
 wrap(A, 'gate', () => 'G'); wrap(A, 'table', k => 'T:' + Math.ceil(k * 6 - 1e-6)); wrap(A, 'train', top => top ? 'R:top' : 'R:side');
 })(window);

@@ -189,6 +189,8 @@ const STALL_ORDER = ['boba', 'cutlet', 'ice', 'stinky', 'sausage', 'tanghulu', '
  * hp = 食量；cost = 沒餵飽就走到供桌時會偷走幾份供品；desc 講能力，lore 是故事
  */
 const FOES = {
+  bao: { name: '點心鬼', hp: 245, spd: 1.26, coin: 12, cost: 1, gap: 1.4, r: .29, love: 'sweet', hate: 'spicy', courier: true,
+    desc: '抱走一份供品，沿原路折返。趕在牠離開前餵飽就能拿回來。', lore: '點心鬼替沒趕上燈會的朋友打包，聞到珍奶香卻總忘了回家。' },
   gho: { name: '小餓鬼', hp: 75, spd: 1.0, coin: 5, cost: 1, gap: 0.75, r: 0.26,
     desc: '沒有特殊能力，什麼都吃。', lore: '農曆七月放假，出來找東西吃。' },
   mky: { name: '燈猴', hp: 60, spd: 1.7, coin: 5, cost: 1, gap: 0.5, r: 0.24, love: 'sweet', hate: 'icy',
@@ -243,7 +245,7 @@ const FOES = {
   eel: { name: '鱸鰻精', hp: 46000, spd: 0.46, coin: 450, cost: 6, gap: 1, r: 0.72, love: 'salty', hate: 'sweet', boss: true, steam: true,
     title: '連木桶一起搬來，泡湯不用排隊', desc: '頭目。每隔幾秒噴熱氣，攤位的範圍會變得很小。開風扇就能吹散。' },
 };
-const FOE_ORDER = ['gho', 'mky', 'ppr', 'fat', 'wtr', 'jsh', 'hat', 'fsh', 'pky', 'chr', 'lin', 'wug', 'ltn', 'otw', 'jin', 'ons', 'jlf', 'jls', 'kng', 'tig', 'nia', 'tao', 'snk', 'niu', 'eel', 'shk'];
+const FOE_ORDER = ['gho', 'mky', 'ppr', 'fat', 'wtr', 'jsh', 'hat', 'fsh', 'pky', 'chr', 'lin', 'wug', 'ltn', 'otw', 'jin', 'ons', 'jlf', 'jls', 'bao', 'kng', 'tig', 'nia', 'tao', 'snk', 'niu', 'eel', 'shk'];
 
 /* ───────── 英雄 ───────── */
 const HEROES = {
@@ -414,6 +416,21 @@ const STAGES = [
     edges: { a: { p: [[-1, 3], [4, 3], [4, 7], [1, 7], [1, 1], [6, 1], [6, 9]] } }, spawns: ['a'],
     waves: ['mky14/.4', 'jsh8 &gho8', 'hat9 &ppr16', 'fsh8', 'fat6 &mky8', 'pky6 &wtr6', 'jsh10 &hat6', 'fsh8 &fat4', 'ppr40/.16 &pky5', 'hat10 &fsh6 fat4', 'nia1 &mky12 jsh8'] },
 
+  /* ── 第 3 站 山城老街 ── */
+  { id: '3-4', add: 1, world: 2, name: '下山的路', coins: 300, hp: 1.5, slope: .7, unlock: [], hint: '這次從山下往上走，攤位要重新排',
+    map: ['T..o..#.', '.######.', 'T#oooo..', '.######o', '.o.oo.#.', 'o######.', '.#oo.o.T', '.######.', 'T.o.oo#o', 'hh....#.'],
+    edges: { a: { p: [[6, 10], [6, 7], [1, 7], [1, 5], [6, 5], [6, 3], [1, 3], [1, 1], [6, 1], [6, 0]] } }, spawns: ['a'],
+    waves: ['gho16/.45', 'hat7', 'mky14/.4 &gho6', 'jsh8 &hat5', 'fat6 &wtr4', 'pky6 &hat6', 'fsh8 &ppr18', 'jsh10 &mky12', 'hat11 &fat5', 'pky7 &wtr8', 'fat7 &hat9 jsh9'] },
+  { id: '3-5', add: 1, world: 2, name: '只帶三種', coins: 330, bring: 3, hp: 2.1, slope: .45, unlock: [], hint: '這關只能帶 3 種攤位，挑最會用的', props: [{ k: 'pen', at: [3, 3] }],
+    map: ['T.o#o..T', '.######.', 'o#oo..#o', '.#..oo#.', '.######.', '.oo#oo.T', 'T.o####.', '..o#oo#o', '...####.', 'hh.#.o..'],
+    edges: { a: { p: [[3, -1], [3, 1]], next: ['l', 'r'] }, l: { p: [[3, 1], [1, 1], [1, 4], [3, 4]], next: ['m'] }, r: { p: [[3, 1], [6, 1], [6, 4], [3, 4]], next: ['m'] }, m: { p: [[3, 4], [3, 6]], next: ['s', 'g'] },
+      s: { p: [[3, 6], [3, 8]], next: ['z'] }, g: { p: [[3, 6], [6, 6], [6, 8], [3, 8]], next: ['z'] }, z: { p: [[3, 8], [3, 9]] } }, spawns: ['a'],
+    waves: ['gho16/.45', 'mky12 &gho6', 'jsh7 &wtr4', 'ppr30/.2 &hat5', 'fat6 &mky6', 'fsh8 &gho10', 'hat9 &ppr18', 'wtr10 &jsh6', 'fat7 &mky10', 'fsh9 &hat8', 'jsh11 &fat5 mky12'] },
+  { id: '3-6', add: 1, world: 2, name: '年獸揪鬼王', coins: 350, hp: 2.4, boss: 1.7, slope: .8, unlock: [], hint: '鬼王先來，年獸最後到。鞭炮要省著用', props: [{ k: 'chef', at: [4, 2] }],
+    map: ['..o..o.T', '.######.', 'o#o..o#.', '#####o#o', 'o#oo#.#.', '.#oo#.#o', '.#..#o#.', '.####.#o', '..o..o#.', 'Thh...#.'],
+    edges: { a: { p: [[-1, 3], [4, 3], [4, 7], [1, 7], [1, 1], [6, 1], [6, 9]] } }, spawns: ['a'],
+    waves: ['mky16/.4', 'jsh9 &gho8', 'hat10 &ppr18', 'fsh9 &wtr4', 'fat7 &mky8', 'kng1 &gho12', 'pky7 &wtr7', 'jsh11 &hat7', 'fsh10 &fat5', 'ppr40/.16 &pky6', 'hat12 &fsh7 fat5', 'nia1 &kng1 mky14/.6 jsh8'] },
+
   { id: '4-1', world: 3, name: '中元搶孤', coins: 310, hp: 1.3, slope: 0.5, day: [1.3, 0.5], lift: [1.88, 1.27, 1.21, 1.55, 1.66, 1.05, 1.16, 1.16, 1.21, 0.99, 1.05], unlock: [], hint: '椅仔姑會幫別的妖怪加保護罩，先餵飽她', props: [{ k: 'pen', at: [4, 2] }],
     map: ['.oo..oo.', '########', '..o#.o..', '.######.', 'o#oo..#o', '.#..oo#.', '.######.', '.oo#oo.T', 'T.o####.', '....o.#.'],
     edges: { a: { p: [[-1, 1], [3, 1]], next: ['m'] }, b: { p: [[8, 1], [3, 1]], next: ['m'] }, m: { p: [[3, 1], [3, 3]], next: ['l', 'r'] },
@@ -428,10 +445,26 @@ const STAGES = [
       z: { p: [[3, 6], [3, 8], [5, 8], [5, 9]] } }, spawns: ['a'],
     waves: ['mky16/.35', 'lin1 &gho14/.4', 'jsh10 &chr1', 'hat10 &fsh5', 'lin2 &fat5', 'pky8 &ppr20', 'wtr12 &lin1', 'fsh10 &chr2', 'fat7 &hat8', 'lin2 &jsh12 mky12', 'chr2 &pky8 fsh7', 'fat10 &lin2 fsh6 &hat12'] },
 
-  { id: '4-3', world: 3, name: '饕餮的最後一餐', coins: 350, hp: 1.35, slope: 0.85, day: [1.35, 0.85], lift: [1.95, 1.09, 1, 0.9, 1, 1, 2.1, 0.95, 0.95, 1.05, 1.1, 1.9, 1.6], unlock: [], hint: '饕餮會吃小妖怪補血，先把牠旁邊的餵飽', props: [{ k: 'pen', at: [5, 5] }, { k: 'chef', at: [2, 6] }],
+  { id: '4-3', world: 3, name: '饕餮的最後一餐', coins: 350, hp: 1.35, slope: 0.85, day: [1.35, 0.85], lift: [1.95, 1.09, 1, 0.9, 1, 1, 2.1, 0.95, 1.05, 1.1, 1.9, 1.6], unlock: [], hint: '饕餮會吃小妖怪補血，先把牠旁邊的餵飽', props: [{ k: 'pen', at: [5, 5] }, { k: 'chef', at: [2, 6] }],
     map: ['T....o#.', '.####.#o', 'o#oo#o#.', '.#oo#.#o', 'o#..#o#.', '.#.o#.#o', 'o#.o..#.', '.#.o.o#.', '.######.', 'T..o..o.'],
     edges: { a: { p: [[6, -1], [6, 8], [1, 8], [1, 1], [4, 1], [4, 5]] } }, spawns: ['a'],
-    waves: ['gho20/.35', 'hat10 &mky10', 'fsh10', 'chr2 &jsh10', 'fat8 &lin1', 'pky10', 'tig1 &ppr30/.2', 'wtr11 &chr1', 'fsh12 &hat8', 'lin2 &fat8 &chr2', 'jsh14/.6 &pky8', 'nia1 &mky16/.4', 'tao1 &gho16/1 mky14/.8 fat5'] },
+    waves: ['gho20/.35', 'hat10 &mky10', 'fsh10', 'chr2 &jsh10', 'fat8 &lin1', 'pky10', 'tig1 &ppr30/.2', 'wtr11 &chr1', 'lin2 &fat8 &chr2', 'jsh14/.6 &pky8', 'nia1 &mky16/.4', 'tao1 &gho16/1 mky14/.8 fat5'],
+    was: { lift: [1.95, 1.09, 1, 0.9, 1, 1, 2.1, 0.95, 0.95, 1.05, 1.1, 1.9, 1.6], waves: ['gho20/.35', 'hat10 &mky10', 'fsh10', 'chr2 &jsh10', 'fat8 &lin1', 'pky10', 'tig1 &ppr30/.2', 'wtr11 &chr1', 'fsh12 &hat8', 'lin2 &fat8 &chr2', 'jsh14/.6 &pky8', 'nia1 &mky16/.4', 'tao1 &gho16/1 mky14/.8 fat5'] } },
+
+  /* ── 第 4 站 鬼月普渡 ── */
+  { id: '4-4', add: 1, world: 3, name: '送孤', coins: 350, hp: 1.45, slope: .5, unlock: [], hint: '妖怪從下面進來，路中間會分成兩邊', props: [{ k: 'pen', at: [4, 2] }],
+    map: ['T..o.oo.', 'T.o#####', '..o#.o..', '.######.', 'o#oo..#o', '.#..oo#.', '.######.', '.oo#oo.T', 'T.o####.', '....o.#.'],
+    edges: { a: { p: [[6, 10], [6, 8], [3, 8], [3, 6]], next: ['l', 'r'] }, l: { p: [[3, 6], [1, 6], [1, 3], [3, 3]], next: ['z'] }, r: { p: [[3, 6], [6, 6], [6, 3], [3, 3]], next: ['z'] }, z: { p: [[3, 3], [3, 1], [7, 1]] } }, spawns: ['a'],
+    waves: ['gho20/.38', 'chr1 &mky14', 'jsh10 &wtr6', 'lin1 &hat9', 'fat7 &chr1', 'ppr36/.18 &hat7', 'fsh10 &chr2', 'pky9 &wtr6', 'fat8 &lin2', 'jsh13/.7 &chr2 mky12', 'fsh11 &hat11', 'fat9 &chr3 pky7'] },
+  { id: '4-5', add: 1, world: 3, name: '供品剩一半', coins: 370, lives: 10, hp: 1.3, slope: .35, unlock: [], hint: '供品只有 10 份，一隻都不要放過', props: [{ k: 'chef', at: [6, 8] }],
+    map: ['T.o#o..T', '..o#o...', '.######.', 'o#o#oo#o', '.#.#.o#.', 'o#o#o.#o', '.######.', '.oo#o...', 'T..###..', '...o.#.T'],
+    edges: { a: { p: [[3, -1], [3, 2]], next: ['m', 'l', 'r'] }, m: { p: [[3, 2], [3, 6]], next: ['z'] }, l: { p: [[3, 2], [1, 2], [1, 6], [3, 6]], next: ['z'] }, r: { p: [[3, 2], [6, 2], [6, 6], [3, 6]], next: ['z'] },
+      z: { p: [[3, 6], [3, 8], [5, 8], [5, 9]] } }, spawns: ['a'],
+    waves: ['gho18/.4', 'jsh8 &gho8', 'lin1 &mky12', 'fat6 &chr1', 'wtr10 &ppr16', 'pky7 &hat6', 'fsh9 &lin1', 'fat7 &chr2', 'hat11 &jsh7', 'pky8 &wtr8', 'lin2 &fsh9 mky10', 'fat9 &chr2 jsh9'] },
+  { id: '4-6', add: 1, world: 3, name: '兩張大嘴', coins: 390, hp: 1.6, boss: 1.2, slope: .65, unlock: [], hint: '虎姑婆會吼，饕餮會吃小妖怪。兩個一起來', props: [{ k: 'pen', at: [5, 5] }, { k: 'chef', at: [2, 6] }],
+    map: ['T....o#.', '.####.#o', 'o#oo#o#.', '.#oo#.#o', 'o#..#o#.', '.#.o#.#o', 'o#.o..#.', '.#.o.o#.', '.######.', 'T..o..o.'],
+    edges: { a: { p: [[6, -1], [6, 8], [1, 8], [1, 1], [4, 1], [4, 5]] } }, spawns: ['a'],
+    waves: ['gho22/.33', 'hat11 &mky10', 'fsh11', 'chr2 &jsh11', 'fat9 &lin1', 'tig1 &ppr30/.2', 'pky11 &wtr5', 'fsh13 &hat9', 'kng2/6 &gho14', 'lin2 &fat9 &chr2', 'jsh16/.6 &pky9', 'hat14 &fsh10 mky12', 'tao1 &tig1 gho16/.9 mky12/.8 fat5'] },
 
   { id: '5-1', world: 4, name: '火車開進來', coins: 360, hp: 1.68, slope: .55, lift: [1.84, 2.18, 1.95, 1.95, 1.95, 1.9, 1.32, 1.72, 1.61, 1.55, 1.49], unlock: [], hint: '等妖怪走上鐵軌，再叫小火車載牠們回去', track: [[-1, 5], [8, 5]], props: [{ k: 'train', at: [0, 4] }],
     map: ['T#..hh.T', '.#oo.o..', 'o######.', '.oo..o#o', '...oo.#.', '=######=', '.#oo.oo.', 'o#.....T', '.######o', 'T.oo..#.'],
@@ -450,6 +483,20 @@ const STAGES = [
       z: { p: [[2, 4], [2, 6], [6, 6], [6, 8], [3, 8], [3, 9]] } }, spawns: ['a'],
     waves: ['gho22/.33', 'wug15', 'ltn10 &mky12', 'jsh12 &chr2', 'fat8 &wug10', 'fsh12 &hat8', 'kng1 &ppr30/.2', 'pky10 &ltn8', 'wtr14 &lin2', 'wug20/.3 &fat8', 'jsh14/.6 &ltn12', 'hat14 &fsh8 chr2', 'snk1 &gho16/.9 mky14/.8 wug15'] },
 
+  /* ── 第 5 站 鐵道老街 ── */
+  { id: '5-4', add: 1, world: 4, name: '末班車', coins: 400, hp: 1.6, slope: .5, unlock: [], hint: '妖怪反過來走，會在鐵軌上走很長一段，算好再叫火車', track: [[-1, 5], [8, 5]], props: [{ k: 'train', at: [0, 4] }],
+    map: ['T#..hh.T', '.#oo.o..', 'o######.', '.oo..o#o', '...oo.#.', '=######=', '.#oo.oo.', 'o#.....T', '.######o', 'T.oo..#.'],
+    edges: { a: { p: [[6, 10], [6, 8], [1, 8], [1, 5], [6, 5], [6, 2], [1, 2], [1, 0]] } }, spawns: ['a'],
+    waves: ['gho22/.33', 'wug15', 'jsh12 &mky10', 'fat8 &wug10', 'hat13 &gho12', 'fsh10 &wug15/.35', 'pky9 &chr2', 'wtr14 &wug10', 'fat9 &lin2 mky16/.35', 'fsh12 &wug20/.3', 'pky10 &hat12', 'jsh16/.6 &hat12 fat8 &wug15'] },
+  { id: '5-5', add: 1, world: 4, name: '火車免費搭', coins: 420, free: 1, hp: 2.1, slope: .55, unlock: [], hint: '今天叫火車不用錢，但是妖怪比較多', track: [[4, -1], [4, 10]], props: [{ k: 'train', at: [5, 0] }],
+    map: ['T.o.=..T', '########', '.oo.#oo.', 'T..o#o.T', 'T..o#o.T', '.T.o#o..', '.######.', 'o#oo=o#o', '.######.', 'T.o.#o.T'],
+    edges: { a: { p: [[-1, 1], [4, 1]], next: ['m'] }, b: { p: [[8, 1], [4, 1]], next: ['m'] }, m: { p: [[4, 1], [4, 6]], next: ['l', 'r'] }, l: { p: [[4, 6], [1, 6], [1, 8], [4, 8]], next: ['z'] }, r: { p: [[4, 6], [6, 6], [6, 8], [4, 8]], next: ['z'] }, z: { p: [[4, 8], [4, 9]] } }, spawns: ['a', 'b'],
+    waves: ['mky22/.3', 'jsh14 &gho12', 'wug25/.3', 'fat10 &hat8', 'fsh14 &mky12', 'pky10 &wug15', 'wtr16 &jsh8', 'ppr44/.15 &fat8', 'hat18/.6 &chr2', 'fsh16 &wug20/.3', 'jsh18/.55 &lin2 fat8', 'fat14 &hat16 &chr2 wug20/.3'] },
+  { id: '5-6', add: 1, world: 4, name: '年獸搶親', coins: 440, hp: 1.55, boss: 1, slope: .55, unlock: [], hint: '蛇郎君愛吃甜的，年獸愛吃辣的，兩種都要帶', track: [[-1, 4], [8, 4]], props: [{ k: 'train', at: [0, 3] }, { k: 'chef', at: [3, 7] }],
+    map: ['T.o..o..', '#######.', '.o#oo.#o', '.o#.oo#.', '==#####=', '.o#o.o.T', 'T.#####.', '..o.oo#o', '...####.', 'T.o#o.oT'],
+    edges: { a: { p: [[-1, 1], [2, 1]], next: ['s', 'l'] }, s: { p: [[2, 1], [2, 4]], next: ['z'] }, l: { p: [[2, 1], [6, 1], [6, 4], [2, 4]], next: ['z'] }, z: { p: [[2, 4], [2, 6], [6, 6], [6, 8], [3, 8], [3, 9]] } }, spawns: ['a'],
+    waves: ['gho24/.32', 'wug20/.4', 'ltn12 &mky14', 'jsh14 &chr2', 'fat9 &wug15', 'fsh13 &hat9', 'nia1 &ppr32/.2', 'pky11 &ltn10', 'wtr15 &lin2', 'tig1 &wug20/.3', 'jsh16/.6 &ltn12', 'hat16 &fsh10 chr2', 'snk1 &nia1 gho16/.9 mky14/.8 wug15'] },
+
   { id: '6-1', world: 5, name: '紅綠燈路口', coins: 400, hp: 1.74, slope: .55, lift: [1.84, 1.95, 2.3, 2.3, 2.3, 1.95, 1.26, 1.84, 1.61, 1.49, 1.61, 1.26], unlock: [], hint: '妖怪都擠在路口的時候，按紅燈', props: [{ k: 'light', at: [2, 7] }],
     map: ['hh..#..T', 'h..o#o..', '.oo.#oo.', '.######.', '.#oo#o#o', 'o#..#.#.', '.####o#o', '.o.oo.#.', 'T..####o', 'hh.#o.oT'],
     edges: { a: { p: [[4, -1], [4, 6], [1, 6], [1, 3], [6, 3], [6, 8], [3, 8], [3, 9]] } }, spawns: ['a'],
@@ -465,6 +512,20 @@ const STAGES = [
     edges: { a: { p: [[1, -1], [1, 8], [4, 8], [4, 4]], next: ['s', 'l'] }, s: { p: [[4, 4], [6, 4]], next: ['z'] }, l: { p: [[4, 4], [4, 1], [6, 1], [6, 4]], next: ['z'] }, z: { p: [[6, 4], [6, 9]] } }, spawns: ['a'],
     waves: ['otw10 &gho16/.4', 'wug20/.3 &jin1', 'ltn12 &jsh12', 'fat10 &chr2', 'tig1 &mky20/.35', 'hat16 &otw10', 'pky12 &jin2', 'nia1 &ppr40/.18', 'fsh14 &ltn12', 'otw18/.8 &lin2', 'snk1 &wug20/.4', 'jsh18/.6 &jin2 fat10', 'ltn18/.7 &hat16', 'niu1 &gho20/.9 otw12/.9 jin2 &fat8'] },
 
+  /* ── 第 6 站 鬧區夜市 ── */
+  { id: '6-4', add: 1, world: 5, name: '逆向行駛', coins: 440, hp: 1.75, slope: .5, unlock: [], hint: '妖怪反過來走，會經過路口兩次', props: [{ k: 'light', at: [2, 7] }],
+    map: ['hh..#..T', 'h..o#o..', '.oo.#oo.', '.######.', '.#oo#o#o', 'o#..#.#.', '.####o#o', '.o.oo.#.', 'T..####o', 'hh.#o.oT'],
+    edges: { a: { p: [[3, 10], [3, 8], [6, 8], [6, 3], [1, 3], [1, 6], [4, 6], [4, 0]] } }, spawns: ['a'],
+    waves: ['mky22/.32', 'otw9 &gho8', 'jsh13 &ppr20', 'otw11 &jin1', 'fat9 &wug12', 'hat15 &otw7', 'fsh13 &chr2', 'otw15/.9 &mky14', 'pky11 &jin2', 'wtr15 &otw9', 'fat11 &wug15', 'otw18/.8 &jsh13 fsh9'] },
+  { id: '6-5', add: 1, world: 5, name: '攤位不能太高級', coins: 460, cap: 2, hp: 2.1, slope: .4, unlock: [], hint: '這關攤位最多升到 2 級，多擺幾台', props: [{ k: 'light', at: [5, 5] }, { k: 'pen', at: [2, 6] }],
+    map: ['.#.hh..T', 'o#oo...h', '.####o..', '.oo.#oo.', '.#######', 'o#oo..o.', '.#.oo..T', '.######.', 'T.o.oo#o', 'hh....#.'],
+    edges: { a: { p: [[1, -1], [1, 2], [4, 2], [4, 4]], next: ['m'] }, b: { p: [[8, 4], [4, 4]], next: ['m'] }, m: { p: [[4, 4], [1, 4], [1, 7], [6, 7], [6, 9]] } }, spawns: ['a', 'b'],
+    waves: ['gho22/.33', 'mky18/.35', 'jsh10 &gho8', 'ppr40/.16 &otw5', 'fat7 &mky10', 'hat11 &wug10', 'otw10 &jin1', 'fsh10 &ppr20', 'wtr12 &hat8', 'fat8 &wug15', 'otw12 &jsh10', 'fat9 &hat10 &jin1 mky14'] },
+  { id: '6-6', add: 1, world: 5, name: '地牛踩到饕餮', coins: 480, hp: 2.5, boss: 1.55, slope: .55, unlock: [], hint: '饕餮先到，地牛後到。攤位歪掉就點一下', props: [{ k: 'light', at: [7, 4] }, { k: 'chef', at: [4, 9] }],
+    map: ['h#..o..T', '.#o.###.', 'o#oo#o#o', '.#..#.#.', 'o#oo###.', '.#.o#o#o', 'o#..#.#.', '.#oo#o#o', '.####.#.', 'T.o...#.'],
+    edges: { a: { p: [[1, -1], [1, 8], [4, 8], [4, 4]], next: ['s', 'l'] }, s: { p: [[4, 4], [6, 4]], next: ['z'] }, l: { p: [[4, 4], [4, 1], [6, 1], [6, 4]], next: ['z'] }, z: { p: [[6, 4], [6, 9]] } }, spawns: ['a'],
+    waves: ['otw11 &gho16/.4', 'wug20/.3 &jin1', 'ltn13 &jsh13', 'fat11 &chr2', 'tig1 &mky20/.35', 'hat17 &otw11', 'pky13 &jin2', 'snk1 &ppr40/.18', 'fsh15 &ltn13', 'otw19/.8 &lin2', 'nia1 &wug25/.35', 'jsh19/.6 &jin2 fat11', 'ltn18/.7 &hat18', 'tao1 &niu1 gho20/.9 otw12/.9 &fat8'] },
+
   { id: '7-1', world: 6, name: '白霧茫茫', coins: 460, hp: 1.5, slope: .55, lift: [2, 1.27, 1.8, 2.18, 1.27, 1.63, 1.8, 1.9, 0.99, 1, 1.04, 1.17], unlock: ['egg'], hint: '有霧的時候攤位範圍會變小，付錢開風扇就能吹散', fog: 1, pools: [[4, 2], [3, 6]], props: [{ k: 'fan', at: [2, 3] }],
     map: ['T.o.o#oT', '.#####oh', 'o#oo....', '.#.oo.o.', 'o######.', '.o..oo#o', 'T.o.oo#.', '..#####.', '.o#oo...', 'T.#..hhT'],
     edges: { a: { p: [[5, -1], [5, 1], [1, 1], [1, 4], [6, 4], [6, 7], [2, 7], [2, 9]] } }, spawns: ['a'],
@@ -476,17 +537,32 @@ const STAGES = [
       z: { p: [[5, 4], [5, 6], [2, 6], [2, 8], [6, 8], [6, 9]] } }, spawns: ['a'],
     waves: ['mky22/.3', 'ons10', 'ppr40/.16 &hat8', 'ltn10 &ons8', 'jsh14 &chr2', 'fat10 &wug10', 'ons14/.8 &jin1', 'pky12 &hat10', 'otw14/.9 &ltn10', 'fsh14 &ons10', 'wug25/.3 &lin2', 'wtr16 &jin2 fat8', 'ons18/.7 &hat14 &chr2 fsh10'] },
 
-  { id: '7-3', world: 6, name: '鱸鰻翻湯', coins: 500, hp: 1.5, slope: .6, lift: [2, 1.97, 0.6, 1.55, 2.6, 1.86, 1.89, 2.6, 1.67, 2.05, 2.6, 2.43, 1.51, 2.6], unlock: [], hint: '鱸鰻精一噴熱氣，馬上開風扇吹掉', fog: 1, pools: [[4, 2], [3, 7]], props: [{ k: 'fan', at: [5, 4] }, { k: 'chef', at: [4, 6] }],
+  { id: '7-3', world: 6, name: '鱸鰻翻湯', coins: 500, hp: 1.5, slope: .6, lift: [2, 1.97, 0.6, 1.55, 2.6, 1.86, 2.6, 1.67, 2.05, 2.6, 1.51, 2.6], unlock: [], hint: '鱸鰻精一噴熱氣，馬上開風扇吹掉', fog: 1, pools: [[4, 2], [3, 7]], props: [{ k: 'fan', at: [5, 4] }, { k: 'chef', at: [4, 6] }],
     map: ['T.o..o#.', '.######.', 'o#oo.o..', '.####o.o', '..oo#.#.', '.####o#o', 'o#oo..#.', '.#o.oo#o', '.######.', 'T.o....T'],
     edges: { a: { p: [[6, -1], [6, 1], [1, 1], [1, 3], [4, 3], [4, 5], [1, 5], [1, 8], [6, 8], [6, 4]] } }, spawns: ['a'],
-    waves: ['ons12 &gho16/.4', 'hat14 &wug15', 'ltn12 &jsh12', 'ons14/.8 &chr2', 'tao1 &mky20/.35', 'otw14 &jin1', 'pky12 &fat8', 'nia1 &ppr40/.18', 'fsh16 &ons10', 'wtr16 &lin2 &hat10', 'niu1 &gho20/.5', 'jsh18/.6 &jin2 fat10', 'ons20/.7 &ltn14 &chr2', 'eel1 &ons10/1.2 mky16/.7 otw10/.9 &fat8'] },
+    waves: ['ons12 &gho16/.4', 'hat14 &wug15', 'ltn12 &jsh12', 'ons14/.8 &chr2', 'tao1 &mky20/.35', 'otw14 &jin1', 'nia1 &ppr40/.18', 'fsh16 &ons10', 'wtr16 &lin2 &hat10', 'niu1 &gho20/.5', 'ons20/.7 &ltn14 &chr2', 'eel1 &ons10/1.2 mky16/.7 otw10/.9 &fat8'],
+    was: { lift: [2, 1.97, 0.6, 1.55, 2.6, 1.86, 1.89, 2.6, 1.67, 2.05, 2.6, 2.43, 1.51, 2.6], waves: ['ons12 &gho16/.4', 'hat14 &wug15', 'ltn12 &jsh12', 'ons14/.8 &chr2', 'tao1 &mky20/.35', 'otw14 &jin1', 'pky12 &fat8', 'nia1 &ppr40/.18', 'fsh16 &ons10', 'wtr16 &lin2 &hat10', 'niu1 &gho20/.5', 'jsh18/.6 &jin2 fat10', 'ons20/.7 &ltn14 &chr2', 'eel1 &ons10/1.2 mky16/.7 otw10/.9 &fat8'] } },
+  /* ── 第 7 站 溫泉老街 ── */
+  { id: '7-4', add: 1, world: 6, name: '泡完再走一次', coins: 500, hp: 2.15, slope: .5, unlock: [], hint: '泡湯鬼從下面來，兩個溫泉旁邊都要有攤位', fog: 1, pools: [[4, 2], [3, 6]], props: [{ k: 'fan', at: [2, 3] }],
+    map: ['T.o.o#oT', '.#####oh', 'o#oo....', '.#.oo.o.', 'o######.', '.o..oo#o', 'T.o.oo#.', '..#####.', '.o#oo...', 'T.#..hhT'],
+    edges: { a: { p: [[2, 10], [2, 7], [6, 7], [6, 4], [1, 4], [1, 1], [5, 1], [5, 0]] } }, spawns: ['a'],
+    waves: ['gho26/.3', 'ons8', 'mky20/.32 &ppr20', 'ons10 &gho12', 'jsh15 &hat9', 'fat9 &ons7', 'otw13 &wug12', 'ons14/.9 &mky14', 'pky11 &chr2', 'fsh15 &ons9', 'wtr15 &lin2 hat13', 'ons18/.8 &fat9 jsh13'] },
+  { id: '7-5', add: 1, world: 6, name: '霧濃到看不見', coins: 520, fog: 2, hp: 1.35, slope: .4, unlock: [], hint: '今天的霧特別濃，攤位要貼著路擺，風扇要一直開', pools: [[6, 3], [3, 7]], props: [{ k: 'fan', at: [6, 5] }, { k: 'pen', at: [4, 3] }],
+    map: ['.o..o.oT', '.#######', 'o#.oo#o.', '.#oo.#..', 'o#####o.', '.o.oo#..', 'T.####o.', '.o#.o.oh', '..#####.', 'Th.oo.#.'],
+    edges: { a: { p: [[8, 1], [5, 1]], next: ['s', 'l'] }, s: { p: [[5, 1], [5, 4]], next: ['z'] }, l: { p: [[5, 1], [1, 1], [1, 4], [5, 4]], next: ['z'] }, z: { p: [[5, 4], [5, 6], [2, 6], [2, 8], [6, 8], [6, 9]] } }, spawns: ['a'],
+    waves: ['mky22/.3', 'ons10', 'ppr40/.16 &hat8', 'jsh13 &ons7', 'ltn10 &chr2', 'fat10 &wug10', 'ons14/.8 &jin1', 'pky11 &hat10', 'otw13 &ltn9', 'fsh13 &ons9', 'wug25/.3 &lin2', 'wtr15 &jin1 fat8', 'ons17/.7 &hat13 &chr2 fsh9'] },
+  { id: '7-6', add: 1, world: 6, name: '湯池太擠了', coins: 540, hp: 1.9, boss: 1.2, slope: .55, unlock: [], hint: '地牛和鱸鰻精一起來泡湯。熱氣用風扇吹，攤位歪了點一下', fog: 1, pools: [[4, 2], [3, 7]], props: [{ k: 'fan', at: [5, 4] }, { k: 'chef', at: [4, 6] }],
+    map: ['T.o..o#.', '.######.', 'o#oo.o..', '.####o.o', '..oo#.#.', '.####o#o', 'o#oo..#.', '.#o.oo#o', '.######.', 'T.o....T'],
+    edges: { a: { p: [[6, -1], [6, 1], [1, 1], [1, 3], [4, 3], [4, 5], [1, 5], [1, 8], [6, 8], [6, 4]] } }, spawns: ['a'],
+    waves: ['ons13 &gho16/.4', 'hat15 &wug15', 'ltn13 &jsh13', 'ons15/.8 &chr2', 'snk1 &mky20/.35', 'otw15 &jin1', 'pky13 &fat9', 'tao1 &ppr40/.18', 'fsh17 &ons11', 'wtr17 &lin2 &hat11', 'nia1 &tig1 gho20/.5', 'jsh19/.6 &jin2 fat11', 'ons21/.7 &ltn15 &chr2', 'eel1 &niu1 ons10/1.2 mky16/.7 &fat8'] },
+
   /* 第 8 站：雨港廟口。陣雨＋水母鬼＋鯊魚巨嘴。12/29 試玩太簡單：食量 1.6 → 1.9，頭目再 ×1.2 */
-  { id: '8-1', world: 7, name: '雨港夜市', coins: 520, hp: 1.9, slope: .55, lift: [2, 1.27, 1.8, 2.18, 1.27, 1.63, 1.8, 1.9, 0.99, 1, 1.04, 1.17], unlock: [], hint: '下大雨的時候路很滑，妖怪會走比較快；麻辣鍋燒的時間也會變短', rain: 1, props: [{ k: 'pen', at: [3, 1] }],
+  { id: '8-1', world: 7, name: '雨港夜市', coins: 520, hp: 1.54, slope: .55, lift: [2, 1.27, 1.8, 1.9, 1.16, 1.63, 1.8, 1.9, 0.99, 1, 1.04, 1.17], unlock: [], hint: '下大雨的時候路很滑，妖怪會走比較快；麻辣鍋燒的時間也會變短', rain: 1, props: [{ k: 'pen', at: [3, 1] }],
     map: ['W#o...hh', 'W#o....T', 'W#ooooo.', 'W######.', 'Wo.oo.#o', 'W.o..o#.', 'Wo#####.', 'W.#oo.o.', 'Wo#o...T', 'T.#.hh..'],
     edges: { a: { p: [[1, -1], [1, 3], [6, 3], [6, 6], [2, 6], [2, 9]] } }, spawns: ['a'],
     waves: ['gho24/.3', 'jlf6', 'mky18/.33 &ppr20', 'jlf8 &gho12', 'jsh14 &hat8', 'fat8 &jlf6', 'otw12 &wug10', 'jlf12/.9 &mky14', 'pky10 &chr2', 'fsh14 &jlf8', 'wtr14 &lin2 hat12', 'jlf16/.8 &fat8 jsh12'] },
 
-  { id: '8-2', world: 7, name: '兩條巷子', coins: 540, hp: 1.9, slope: .5, lift: [2, 0.95, 2.6, 0.66, 1.06, 1.65, 1.16, 1.35, 1.18, 1.06, 2.23, 1.55, 0.75], unlock: [], hint: '水母鬼愛吃鹹的，用鹹的攤位把牠們引去走遠的那條巷子', rain: 1, props: [{ k: 'light', at: [4, 4] }],
+  { id: '8-2', world: 7, name: '兩條巷子', coins: 540, hp: 1.59, slope: .5, lift: [2, 0.95, 2.6, 0.66, 1.06, 1.65, 1.16, 1.35, 1.18, 1.06, 2.23, 1.55, 0.75], unlock: [], hint: '水母鬼愛吃鹹的，用鹹的攤位把牠們引去走遠的那條巷子', rain: 1, props: [{ k: 'light', at: [4, 4] }],
     map: ['T.o#o.hh', '..o#.oo.', '..o####o', '..o#oo#o', 'W.o#.o#o', 'W.o#oo#o', 'W.o####.', 'Wo.#.oo.', 'W###o..T', 'WTo..hhT'],
     edges: { a: { p: [[3, -1], [3, 2]], next: ['s', 'l'] }, s: { p: [[3, 2], [3, 6]], next: ['z'] }, l: { p: [[3, 2], [6, 2], [6, 6], [3, 6]], next: ['z'] },
       z: { p: [[3, 6], [3, 8], [1, 8]] } }, spawns: ['a'],
@@ -498,12 +574,12 @@ const STAGES = [
     waves: ['jlf12 &gho16/.4', 'hat14 &wug15', 'ltn12 &jsh12', 'jlf14/.8 &chr2', 'tao1 &mky20/.35', 'otw14 &jin1', 'pky12 &fat8', 'nia1 &ppr40/.18', 'fsh16 &jlf10', 'wtr16 &lin2 &hat10', 'niu1 &gho20/.5', 'jsh18/.6 &jin2 fat10', 'jlf20/.7 &ltn14 &chr2', 'shk1 &jlf10/1.2 mky16/.7 otw10/.9 &fat8'] },
 
   /* 8-4～8-6：沿用 8-1～8-3 的地圖，換走法和玩法 */
-  { id: '8-4', world: 7, name: '逆風回港', coins: 540, hp: 1.9, slope: .55, lift: [2, 1.27, 1.8, 2.18, 1.27, 1.63, 1.8, 1.9, 0.99, 1, 1.04, 1.17], unlock: [], hint: '妖怪這次從港邊往回走，攤位要整個重新排', rain: 1, props: [{ k: 'pen', at: [3, 1] }],
+  { id: '8-4', world: 7, name: '逆風回港', coins: 540, hp: 1.65, slope: .55, lift: [2, 1.27, 1.8, 2.18, 1.27, 1.52, 1.8, 1.75, 0.99, 1, 1.04, 1.17], unlock: [], hint: '妖怪這次從港邊往回走，攤位要整個重新排', rain: 1, props: [{ k: 'pen', at: [3, 1] }],
     map: ['W#o...hh', 'W#o....T', 'W#ooooo.', 'W######.', 'Wo.oo.#o', 'W.o..o#.', 'Wo#####.', 'W.#oo.o.', 'Wo#o...T', 'T.#.hh..'],
     edges: { a: { p: [[2, 10], [2, 6], [6, 6], [6, 3], [1, 3], [1, 0]] } }, spawns: ['a'],
     waves: ['mky22/.3', 'jlf10', 'ltn12 &gho12', 'jlf12/.9 &ppr30/.2', 'hat14 &jsh10', 'fat10 &jlf8', 'wug20/.3 &otw10', 'jlf14/.8 &ltn10', 'pky12 &chr2', 'fsh14 &jlf12', 'wtr16 &lin2 &jin1', 'jlf18/.7 &fat10 &ltn12'] },
 
-  { id: '8-5', world: 7, name: '整夜大雨', coins: 560, hp: 1.8, slope: .5, lift: [2, 0.95, 2.6, 0.66, 1.06, 1.65, 1.16, 1.35, 1.18, 1.06, 2.23, 1.55, 0.75], unlock: [], hint: '整關都在下大雨：妖怪一直走比較快，麻辣鍋燒不久，多帶剉冰和汽水', rain: 1, storm: 1, props: [{ k: 'light', at: [4, 4] }],
+  { id: '8-5', world: 7, name: '整夜大雨', coins: 560, hp: 1.5, slope: .5, lift: [2, 0.95, 2.6, 0.66, 1.06, 1.65, 1.16, 1.35, 1.18, 1.06, 2.23, 1.55, 0.75], unlock: [], hint: '整關都在下大雨：妖怪一直走比較快，麻辣鍋燒不久，多帶剉冰和汽水', rain: 1, storm: 1, props: [{ k: 'light', at: [4, 4] }],
     map: ['T.o#o.hh', '..o#.oo.', '..o####o', '..o#oo#o', 'W.o#.o#o', 'W.o#oo#o', 'W.o####.', 'Wo.#.oo.', 'W###o..T', 'WTo..hhT'],
     edges: { a: { p: [[3, -1], [3, 2]], next: ['s', 'l'] }, s: { p: [[3, 2], [3, 6]], next: ['z'] }, l: { p: [[3, 2], [6, 2], [6, 6], [3, 6]], next: ['z'] },
       z: { p: [[3, 6], [3, 8], [1, 8]] } }, spawns: ['a'],
@@ -536,6 +612,9 @@ const DAILY_MODS = [
 
 /* ───────── 造型（純外觀，不影響強度）───────── */
 const SKINS = {
+  spark27: { name:'星光夜市', desc:'夜市挑戰三關全過，永久保留。', price:-1, seasonal:1 },
+  lantern27: { name: '走馬燈', desc: '元宵兩關各蓋一印，永久保留。', price: -1, seasonal: 1 },
+  luckyred: { name: '開運紅包', desc: '年獸回來了！春節活動過關後永久保留。', price: -1, seasonal: 1 },
   classic: { name: '傳統帆布', desc: '紅白條紋，越舊越有味道。', price: 0 },
   katsi:   { name: '茄芷袋', desc: '阿嬤的買菜袋，紅藍綠條紋。', price: 300 },
   floral:  { name: '客家花布', desc: '大紅底牡丹花，喜氣洋洋。', price: 450 },
@@ -551,6 +630,9 @@ const SKINS = {
 
 /* 新花色的圖案：[顏色, 路徑] 是填色，[顏色, 路徑, 粗細, 透明度] 是線條。tools/skins.js 用同一份做出精緻版的圖 */
 const PATTERN = {
+  spark27: [['#432979','M-40 -86H40V-35H-40Z'],['#1ec5b2','M-32 -77L-16 -52L0 -77L16 -52L32 -77',4,1],['#ffe461','M0 -76L3 -69L10 -68L5 -63L6 -56L0 -59L-6 -56L-5 -63L-10 -68L-3 -69Z M-23 -70l5 5 -5 5 -5 -5Z M23 -70l5 5 -5 5 -5 -5Z']],
+  lantern27: [['#174357','M-40 -86H40V-35H-40Z'], ['#ffdc70','M-32 -74 Q0 -58 32 -74',2,1], ['#f5433d','M-27 -69h10v10h-10Z M-7 -65h14v12H-7Z M17 -69h10v10H17Z'], ['#ffe080','M-22 -69v12 M0 -66v15 M22 -69v12',2,1]],
+  luckyred: [['#be1e27','M-40 -82H40V-38H-40Z'],['#f74432','M-35 -78H35L0 -59Z'],['#ffd766','M-33 -76L0 -59L33 -76 M-36 -60H36',1.7,1],['#ffcc44','M-8 -68L0 -76L8 -68L0 -60Z M-26 -69L-21 -74L-16 -69L-21 -64Z M26 -69L21 -74L16 -69L21 -64Z'],['#b32323','M-2 -70H2V-66H-2Z']],
   pine: [['#f6b32f', 'M-40,-81H40V-41H-40Z'], ['#c8741d', 'M-74,-81l34,40M-40,-81l-34,40M-64,-81l34,40M-30,-81l-34,40M-54,-81l34,40M-20,-81l-34,40M-44,-81l34,40M-10,-81l-34,40M-34,-81l34,40M0,-81l-34,40M-24,-81l34,40M10,-81l-34,40M-14,-81l34,40M20,-81l-34,40M-4,-81l34,40M30,-81l-34,40M6,-81l34,40M40,-81l-34,40M16,-81l34,40M50,-81l-34,40M26,-81l34,40M60,-81l-34,40M36,-81l34,40M70,-81l-34,40', 1.5], ['#ffe39a', 'M-37.15,-69.3a1.15,1.15 0 1 0 2.3,0a1.15,1.15 0 1 0 -2.3,0ZM-27.15,-69.3a1.15,1.15 0 1 0 2.3,0a1.15,1.15 0 1 0 -2.3,0ZM-17.15,-69.3a1.15,1.15 0 1 0 2.3,0a1.15,1.15 0 1 0 -2.3,0ZM-7.15,-69.3a1.15,1.15 0 1 0 2.3,0a1.15,1.15 0 1 0 -2.3,0ZM2.85,-69.3a1.15,1.15 0 1 0 2.3,0a1.15,1.15 0 1 0 -2.3,0ZM12.85,-69.3a1.15,1.15 0 1 0 2.3,0a1.15,1.15 0 1 0 -2.3,0ZM22.85,-69.3a1.15,1.15 0 1 0 2.3,0a1.15,1.15 0 1 0 -2.3,0ZM32.85,-69.3a1.15,1.15 0 1 0 2.3,0a1.15,1.15 0 1 0 -2.3,0ZM-32.15,-63.4a1.15,1.15 0 1 0 2.3,0a1.15,1.15 0 1 0 -2.3,0ZM-22.15,-63.4a1.15,1.15 0 1 0 2.3,0a1.15,1.15 0 1 0 -2.3,0ZM-12.15,-63.4a1.15,1.15 0 1 0 2.3,0a1.15,1.15 0 1 0 -2.3,0ZM-2.15,-63.4a1.15,1.15 0 1 0 2.3,0a1.15,1.15 0 1 0 -2.3,0ZM7.85,-63.4a1.15,1.15 0 1 0 2.3,0a1.15,1.15 0 1 0 -2.3,0ZM17.85,-63.4a1.15,1.15 0 1 0 2.3,0a1.15,1.15 0 1 0 -2.3,0ZM27.85,-63.4a1.15,1.15 0 1 0 2.3,0a1.15,1.15 0 1 0 -2.3,0ZM37.85,-63.4a1.15,1.15 0 1 0 2.3,0a1.15,1.15 0 1 0 -2.3,0ZM-37.15,-57.5a1.15,1.15 0 1 0 2.3,0a1.15,1.15 0 1 0 -2.3,0ZM-27.15,-57.5a1.15,1.15 0 1 0 2.3,0a1.15,1.15 0 1 0 -2.3,0ZM-17.15,-57.5a1.15,1.15 0 1 0 2.3,0a1.15,1.15 0 1 0 -2.3,0ZM-7.15,-57.5a1.15,1.15 0 1 0 2.3,0a1.15,1.15 0 1 0 -2.3,0ZM2.85,-57.5a1.15,1.15 0 1 0 2.3,0a1.15,1.15 0 1 0 -2.3,0ZM12.85,-57.5a1.15,1.15 0 1 0 2.3,0a1.15,1.15 0 1 0 -2.3,0ZM22.85,-57.5a1.15,1.15 0 1 0 2.3,0a1.15,1.15 0 1 0 -2.3,0ZM32.85,-57.5a1.15,1.15 0 1 0 2.3,0a1.15,1.15 0 1 0 -2.3,0Z'], ['#2f8f46', 'M-34,-80H34L31,-70.5L27.500,-76L24,-70L20,-76L16.500,-70L12.500,-76L8.500,-70L4.500,-76L.5,-70L-3.500,-76L-7.500,-70L-11.500,-76L-15.500,-70L-19.500,-76L-23.500,-70L-27,-76L-31,-70.500Z'], ['#7cc35a', 'M24,-70l-1.200,-8M8.500,-70l-1.200,-8M-7.500,-70l-1,-8M-23.500,-70l-1,-8', 1]],
   slip: [['#3f86dd', 'M-40,-81H40V-41H-40Z'], ['#78b2f0', 'M-40,-59.500H40V-56H-40Z'], ['#ffffff', 'M-29.4,-66.3a3.4,6.8 0 1 0 6.8,0a3.4,6.8 0 1 0 -6.8,0ZM-21.4,-66.3a3.4,6.8 0 1 0 6.8,0a3.4,6.8 0 1 0 -6.8,0Z'], ['#1d4fa3', 'M-29,-65.5q.7,-4.700 3,-5q2.300,.3 3,5M-21,-65.5q.7,-4.700 3,-5q2.300,.3 3,5', 2.2], ['#ffffff', 'M-7.4,-65a3.4,6.8 0 1 0 6.8,0a3.4,6.8 0 1 0 -6.8,0ZM0.6,-65a3.4,6.8 0 1 0 6.8,0a3.4,6.8 0 1 0 -6.8,0Z'], ['#1d4fa3', 'M-7,-64.2q.7,-4.700 3,-5q2.300,.3 3,5M1,-64.2q.7,-4.700 3,-5q2.300,.3 3,5', 2.2], ['#ffffff', 'M14.6,-66.3a3.4,6.8 0 1 0 6.8,0a3.4,6.8 0 1 0 -6.8,0ZM22.6,-66.3a3.4,6.8 0 1 0 6.8,0a3.4,6.8 0 1 0 -6.8,0Z'], ['#1d4fa3', 'M15,-65.5q.7,-4.700 3,-5q2.300,.3 3,5M23,-65.5q.7,-4.700 3,-5q2.300,.3 3,5', 2.2]],
   bear: [['#35303f', 'M-40,-81H40V-41H-40Z'], ['#fff6df', 'M-17,-79Q-8,-66 0,-60.500Q8,-66 17,-79H9.500Q5,-71.500 0,-67.500Q-5,-71.500 -9.500,-79Z'], ['#8b8199', 'M-24.5,-64.4a2.5,2 0 1 0 5.0,0a2.5,2 0 1 0 -5.0,0ZM-25.7,-67.2a1,1 0 1 0 2,0a1,1 0 1 0 -2,0ZM-24.0,-68.6a1.05,1.05 0 1 0 2.1,0a1.05,1.05 0 1 0 -2.1,0ZM-22.1,-68.6a1.05,1.05 0 1 0 2.1,0a1.05,1.05 0 1 0 -2.1,0ZM-20.3,-67.2a1,1 0 1 0 2,0a1,1 0 1 0 -2,0ZM20.0,-64.4a2.5,2 0 1 0 5.0,0a2.5,2 0 1 0 -5.0,0ZM18.8,-67.2a1,1 0 1 0 2,0a1,1 0 1 0 -2,0ZM20.5,-68.6a1.05,1.05 0 1 0 2.1,0a1.05,1.05 0 1 0 -2.1,0ZM22.4,-68.6a1.05,1.05 0 1 0 2.1,0a1.05,1.05 0 1 0 -2.1,0ZM24.2,-67.2a1,1 0 1 0 2,0a1,1 0 1 0 -2,0ZM-32.5,-59.22a2.0,1.6 0 1 0 4.0,0a2.0,1.6 0 1 0 -4.0,0ZM-33.46,-61.46a0.8,0.8 0 1 0 1.6,0a0.8,0.8 0 1 0 -1.6,0ZM-32.1,-62.58a0.8400000000000001,0.8400000000000001 0 1 0 1.68,0a0.8400000000000001,0.8400000000000001 0 1 0 -1.68,0ZM-30.58,-62.58a0.8400000000000001,0.8400000000000001 0 1 0 1.68,0a0.8400000000000001,0.8400000000000001 0 1 0 -1.68,0ZM-29.14,-61.46a0.8,0.8 0 1 0 1.6,0a0.8,0.8 0 1 0 -1.6,0ZM29.0,-59.22a2.0,1.6 0 1 0 4.0,0a2.0,1.6 0 1 0 -4.0,0ZM28.04,-61.46a0.8,0.8 0 1 0 1.6,0a0.8,0.8 0 1 0 -1.6,0ZM29.4,-62.58a0.8400000000000001,0.8400000000000001 0 1 0 1.68,0a0.8400000000000001,0.8400000000000001 0 1 0 -1.68,0ZM30.92,-62.58a0.8400000000000001,0.8400000000000001 0 1 0 1.68,0a0.8400000000000001,0.8400000000000001 0 1 0 -1.68,0ZM32.36,-61.46a0.8,0.8 0 1 0 1.6,0a0.8,0.8 0 1 0 -1.6,0Z']],
@@ -594,5 +676,25 @@ const TASKS = {
 
 Object.assign(NM, { SIGN, TASKS, FLAVORS, REACTIONS, SECRETS, TOOLS, BAG, ITEMS, ITEM_ORDER, PROPS, FOG, RAIN, STALLS, STALL_ORDER, FOES, FOE_ORDER, HEROES, HERO_ORDER, CARDS, PERKS, SPICE,
   WORLDS, STAGES, ENDLESS, DAILY_MODS, SKINS, PATTERN, PASS, COLS: 8, ROWS: 10 });
+/* 活動用原地圖，獨立關卡設定不參與主線解鎖和每日抽選。 */
+NM.FESTIVALS = {
+  special: { name:'夜市挑戰', permanent:true, dates:'常駐特殊關卡', skin:'spark27', levels:[
+    { map:'1-2', title:'最後一份', tip:'只有 1 份供品，沒有秘方。用剉冰減速，讓雞排沿路餵一整排。', must:['boba','cutlet','ice','hotpot','tanghulu','soda'], waves:['gho8','mky9/.58','ppr20/.24 &gho6','fat3 &mky9','mky12/.5 &ppr18/.35 fat3'], coins:295, hp:1.15, slope:.24, lives:1, nocards:true },
+    { map:'2-1', title:'追回糕盒', tip:'點心鬼沿原路抱走供品，跑出入口才會扣。用珍奶把牠引進遠路，來回各餵一次。', must:['boba','cutlet','ice','tanghulu','egg','soda'], waves:['bao2/2 &mky4','wtr5 &bao3/1.8','bao4/1.2 &mky10','gho12 &bao6/1.1','bao10/.9 &fat4'], coins:325, hp:1.2, slope:.18, lives:6 },
+    { map:'1-6', title:'雙王夜班', tip:'兩路分頭進場。大肚鬼王先上，最後一波虎姑婆帶著鬼王回來。守住交會點！', must:['boba','cutlet','ice','hotpot','stinky','tanghulu'], waves:['gho12 &mky8','fat4 &ppr18/.3','kng1:a &gho10:b','jsh5 &mky12','ppr25/.25 &fat5','tig1:b &kng1:a'], coins:390, hp:1.35, slope:.25, lives:8, boss:.85 }
+  ] },
+  spring: { name:'年獸回來了', start:'2027-01-30', end:'2027-02-20', dates:'1/30～2/20', skin:'luckyred', levels:[
+    { map:'3-3', title:'年獸回來了', tip:'再戰山城年獸，所有攤位都能選。' }
+  ] },
+  lights: { name:'元宵燈會', start:'2027-02-21', end:'2027-03-07', dates:'2/21～3/7', skin:'lantern27', levels:[
+    { map:'5-2', title:'天燈排排飛', tip:'天燈仔愛辣，會直飛供桌。把麻辣鍋和糖葫蘆擺在飛行路線旁。', must:['hotpot','tanghulu','boba','cutlet','ice'], waves:['gho6','ltn1 gho5','ltn3/1.7 &mky6','ltn6/1.2 &fat3 mky6'], coins:350, hp:1.15, slope:.18, lives:10 },
+    { map:'2-1', title:'糕餅追逐戰', tip:'點心鬼愛甜，抱著糕盒折返時還能追回供品。把珍奶擺在兩條路交會處。', must:['boba','cutlet','ice','tanghulu'], waves:['mky7','bao1 gho4','bao2/2.4 &mky7','wtr5 &bao3/1.9','bao5/1.4 &fat4 mky8'], coins:220, hp:1.12, slope:.18, lives:10 }
+  ] }
+};
+NM.festStage = (id, round = 0) => {
+  const q = NM.FESTIVALS[id].levels[round], st = NM.stageById(q.map);
+  if (!q.waves) return st;
+  return { ...st, ...q, map: st.map, name:q.title, hint:q.tip, unlock:[], lift:null, day:null, was:null, hot:null };
+};
 NM.stageById = id => id === 'endless' ? ENDLESS : STAGES.find(s => s.id === id);
 })(typeof window !== 'undefined' ? window : globalThis);

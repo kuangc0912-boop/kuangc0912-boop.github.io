@@ -108,7 +108,7 @@ const strHash = t => { let h = 2166136261; for (let i = 0; i < t.length; i++) h 
 class Game {
   constructor(o) {
     this.opts = o;
-    this.stage = typeof o.stage === 'string' ? NM.stageById(o.stage) : o.stage; if (o.was && this.stage.was) this.stage = { ...this.stage, ...this.stage.was };
+    this.stage = o.eventId ? NM.festStage(o.eventId, o.round) : typeof o.stage === 'string' ? NM.stageById(o.stage) : o.stage; if (o.was && this.stage.was) this.stage = { ...this.stage, ...this.stage.was };
     this.endless = !!this.stage.endless;
     this.diff = SPICE[o.diff ?? 1];
     this.daily = o.daily || [];
@@ -254,7 +254,7 @@ class Game {
     for (const e of this.forks) for (const fl of d.kind === 'support' ? [null, 'sweet', 'salty', 'spicy', 'icy'] : [d.fl]) { const a = this.route(e, fl), b = this.route(e, fl, L); if (a !== b) out.push({ at: e, fl, from: a, to: b, more: b.len + b.more + b.rem - a.len - a.more - a.rem }); }
     return out;
   }
-  remain(f) { return f.edge.len - f.d + f.edge.rem + (f.ring ? (f.ring.turn - f.ra) * RING.R : f.edge.more && f.d < f.edge.ring.a ? f.edge.more : 0); }
+  remain(f) { if (f.returning) return f.way.slice(0, -1).reduce((n,e) => n + e.len, f.d); return f.edge.len - f.d + f.edge.rem + (f.ring ? (f.ring.turn - f.ra) * RING.R : f.edge.more && f.d < f.edge.ring.a ? f.edge.more : 0); }
 
   /* ───────── 經濟 ───────── */
   gain(n) { this.coins += n; this.stats.coins += n; }
@@ -465,11 +465,12 @@ class Game {
   freeze(f, t) { if (f.clean > 0) return; this.hic(f, t * HIC.stop); if (f.dash > 0 || f.burp > 0) return; t *= (f.boss ? .3 : 1) * (1 - f.cc) * (f.def.noSlow ? .5 : 1); if (t < .05) return; f.frz = Math.max(f.frz, t); f.cc = Math.min(.8, f.cc + .3); this.emit('freeze', { f }); }
   burnFoe(f, dps, t) { if (this.pour) t *= RAIN.burn; if (dps >= f.burn || f.burnT <= 0) f.burn = dps; f.burnT = Math.max(f.burnT, t); }
   /* 推回去：同一隻短時間內被推越多，推得越少（PUSH.cap 格推滿，每秒恢復 PUSH.back 格），免得一排頂級雞排把妖怪永遠擋在原地 */
-  push(f, d) { this.hic(f, d * HIC.push); if (f.ring) return; if (f.boss || f.dash > 0) d *= .15; d *= Math.max(0, 1 - (f.pk || 0) / PUSH.cap); f.pk = (f.pk || 0) + d; f.d = Math.max(0, f.d - d); }
+  push(f, d) { this.hic(f, d * HIC.push); if (f.ring) return; if (f.boss || f.dash > 0) d *= .15; d *= Math.max(0, 1 - (f.pk || 0) / PUSH.cap); f.pk = (f.pk || 0) + d; f.d = f.returning ? Math.min(f.edge.len, f.d + d) : Math.max(0, f.d - d); }
   /* 道具和機關：玩家花錢買的，頭目和金魅旁邊的都一樣停得住。會飛的不走路，所以攔不到 */
   hold(f, t) { if (f.gone || f.def.fly || f.def.decoy) return false; f.held = Math.max(f.held, t); f.dash = f.wind = 0; return true; }
   /* 沿原路退回去：k = 1 退到入口，.5 退走過的一半 */
   back(f, k = 1) {
+    if (f.returning) { f.d = f.edge.len; return; }
     const L = f.way, all = L.slice(0, -1).reduce((a, e) => a + e.len, 0) + f.d; let d = all * (1 - k), i = 0; while (i < L.length - 1 && d > L[i].len) d -= L[i++].len;
     f.way = L.slice(0, i + 1); f.edge = L[i]; f.d = Math.max(0, Math.min(d, f.edge.len - .01)); f.ring = null; f.leap = f.dash = f.wind = f.soak = 0; const p = edgeAt(f.edge, f.d, {}); f.x = p.x + p.nx * f.off; f.y = p.y + p.ny * f.off;
     for (const h of this.shots) if (h.f === f) h.f = null;
@@ -478,6 +479,7 @@ class Game {
   backAll(list) { list.forEach((f, i) => { const x = f.x, y = f.y; this.back(f, f.boss ? .5 : 1); if (!f.boss) f.held = Math.max(f.held, i * .24); this.emit('back', { f, x, y }); }); }
 
   feed(f, o, loved) {
+    if (f.carry) { f.carry = false; this.emit('recovered', { f }); }
     f.gone = true; f.fed = true;
     const s = o.s; let c = this.stage.nopay ? 0 : f.def.coin; /* nopay：這關妖怪不付錢 */
     if (c) {
@@ -587,7 +589,7 @@ class Game {
     }
   }
   ahead(f, T) {
-    let v = f.stun > 0 || f.frz > 0 || f.held > 0 || f.burp > 0 || f.soak > 0 ? 0 : f.spd * (1 - (f.slowT > 0 ? f.slow : 0)) * (1 + f.haste); if (f.ring || f.def.decoy) return { x: f.x, y: f.y };
+    let v = f.stun > 0 || f.frz > 0 || f.held > 0 || f.burp > 0 || f.soak > 0 ? 0 : f.spd * (1 - (f.slowT > 0 ? f.slow : 0)) * (1 + f.haste); if (f.returning) v = -Math.min(v, f.d / Math.max(T, .001)); if (f.ring || f.def.decoy) return { x: f.x, y: f.y };
     const p = edgeAt(f.edge, Math.min(f.edge.len, f.d + v * T), {}); return { x: p.x + p.nx * f.off, y: p.y + p.ny * f.off };
   }
   splashAt(x, y, R, sh, fn) {
@@ -740,6 +742,20 @@ class Game {
       if (f.leap > 0) { f.leap -= dt; v = 2.9; } if (f.dash > 0) { f.dash -= dt; v = f.spd * 3; }
     } else if (D.hurry && stop) f.hot = 0;
     f.haste = 0; f.v = v;
+    /* 只沿去程走過的邊折返，途中換攤不會改路。 */
+    if (f.returning) {
+      f.d -= v * dt;
+      while (f.d <= 0) {
+        if (f.way.length === 1) {
+          if (f.carry) { f.carry = false; this.leak(f); } else f.gone = true;
+          return;
+        }
+        f.way.pop(); f.edge = f.way[f.way.length - 1]; f.d += f.edge.len;
+      }
+      const p = edgeAt(f.edge, f.d, {}), k = 1 - Math.exp(-13 * dt);
+      if (Math.abs(p.dx) > .3) f.face = p.dx < 0 ? 1 : -1;
+      f.x += (p.x + p.nx * f.off - f.x) * k; f.y += (p.y + p.ny * f.off - f.y) * k; return;
+    }
     /* 圓環：先繞圈，繞完才繼續走 */
     if (f.ring) {
       const R = f.ring; f.ra += v * dt / RING.R; if (f.ra < R.turn) { const a = R.a0 + f.ra, q = RING.R + f.off * .35, k = 1 - Math.exp(-13 * dt), x = R.x + Math.cos(a) * q, y = R.y + Math.sin(a) * q; f.face = -Math.sin(a) < 0 ? -1 : 1; f.x += (x - f.x) * k; f.y += (y - f.y) * k; return; }
@@ -747,7 +763,14 @@ class Game {
     }
     f.d += v * dt; const Q = f.edge.ring; if (Q && f.rung !== f.edge.id && f.d >= Q.a && f.d < Q.b) { f.ring = Q; f.ra = 0; f.d = Q.a; return; }
     while (f.d >= f.edge.len) {
-      if (!f.edge.next.length) { this.leak(f); return; }
+      if (!f.edge.next.length) {
+        if (D.courier) {
+          f.returning = true; f.d = f.edge.len; f.stun = .55;
+          f.carry = this.foes.filter(g => !g.gone && g.carry).length < this.lives;
+          if (f.carry) this.emit('packed', { f });
+        } else this.leak(f);
+        return;
+      }
       const fork = f.edge.next.length > 1, fl = D.picky ? f.crave : f.love, n = this.route(f.edge, fl); if (fork && n !== f.edge.next[0]) this.emit('lured', { f, fl });
       f.d -= f.edge.len; f.edge = n; f.way.push(n); f.rung = null;
     }
@@ -771,7 +794,7 @@ class Game {
       if (D.roar) { this.emit('roar', { f, R: 2.4 }); for (const s of this.stalls) if (hyp(s.x - f.x, s.y - f.y) <= 2.4) s.stun = Math.max(s.stun, 2.6); }
       if (D.charge) { f.dash = 1.5; f.slowT = 0; f.slow = 0; this.emit('charge', { f }); }
       if (D.devour) {
-        const c = this.foes.filter(g => g !== f && !g.gone && !g.boss && hyp(g.x - f.x, g.y - f.y) <= 1.9).sort((a, b) => b.hp - a.hp).slice(0, 4);
+        const c = this.foes.filter(g => g !== f && !g.gone && !g.boss && !g.carry && hyp(g.x - f.x, g.y - f.y) <= 1.9).sort((a, b) => b.hp - a.hp).slice(0, 4);
         for (const g of c) { g.gone = true; g.eaten = true; } if (c.length) { f.hp = Math.min(f.max, f.hp + f.max * .035 * c.length); } this.emit('devour', { f, list: c });
       }
       if (D.shed) { const g = this.spawn('skn', f.edge, f.d, f.wave, { way: f.way, life: 7 }); g.hp = g.max = f.max * .035; g.off = f.off; g.x = f.x; g.y = f.y; g.age = 1; this.emit('shed', { f, g }); }
@@ -785,7 +808,10 @@ class Game {
   /* 小妖怪拿了供品就走；頭目拿完還會回到入口，再走一次 */
   leak(f) {
     const n = f.def.cost; this.lives = Math.max(0, this.lives - n); this.stats.leak += n; f.leaked = true; if (!f.boss) f.gone = true;
-    this.emit('leak', { f, n, x: this.goal.x, y: this.goal.y, again: f.boss && this.lives > 0 });
+    /* 其他妖怪照常扣供品。已扣掉的份數不再讓點心鬼帶出場。 */
+    let free = this.lives;
+    for (const g of this.foes) if (g.carry && !g.gone && --free < 0) g.carry = false;
+    this.emit('leak', { f, n, x: f.returning ? f.x : this.goal.x, y: f.returning ? f.y : this.goal.y, again: f.boss && this.lives > 0 });
     if (f.boss) { f.lap++; this.back(f); f.abT = Math.max(f.abT, 4); f.hid = false; }
     if (this.lives <= 0) { this.phase = 'lost'; this.emit('lost', { f }); }
   }
@@ -895,7 +921,7 @@ class Game {
   save(any) {
     if (!any && (!this.clear || this.phase === 'won' || this.phase === 'lost')) return null;
     const h = this.hero;
-    return { v: 1, nw: this.total, o: { stage: this.stage.id, diff: this.diff.id, loadout: this.loadout, hero: this.opts.hero, perks: this.opts.perks, seed: this.opts.seed, challenge: !!this.opts.challenge, daily: this.daily.map(d => d.id) },
+    return { v: 1, nw: this.total, o: { stage: this.stage.id, ...(this.opts.eventId ? { eventId:this.opts.eventId, round:this.opts.round } : {}), diff: this.diff.id, loadout: this.loadout, hero: this.opts.hero, perks: this.opts.perks, seed: this.opts.seed, challenge: !!this.opts.challenge, daily: this.daily.map(d => d.id) },
       rs: this.rng.s, coins: this.coins, lives: this.lives, maxLives: this.maxLives, wave: this.wave, paid: this.paid, cards: this.cards, cardDue: this.cardDue, offer: this.offer, rerolls: this.rerolls, clawN: this.clawN, hand: this.hand, stampN: this.stampN, stats: this.stats, time: this.time, mod: this.mod,
       used: this.used, ring: this.rings.map(r => [r.id, r.i]), plus: this.extraPlots, props: this.props.map(p => [p.k === 'chef' && p.on ? 1 : 0, Math.round(p.cd), p.times]),
       cd: [this.spell.crack.cd, this.spell.extra.cd], stalls: this.stalls.map(s => ({ t: s.type, lv: s.lv, sp: s.spec, c: s.plot.c, r: s.plot.r, i: s.invest, m: s.mode, f: s.fed, d: Math.round(s.dealt), fs: s.freeSpec, ...(s.type === 'egg' ? { e: this.eggsOf(s) } : {}) })), h: h && { x: h.x, y: h.y, lv: h.lv, xp: h.xp, sk: h.skill, d: h.dealt } };
