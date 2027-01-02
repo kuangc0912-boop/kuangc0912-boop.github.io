@@ -288,6 +288,13 @@ class View {
       case 'crave': e.f._crave = T; break;
       case 'hide': this.burst(e.f.x, e.f.y - .3, 5, { c: '#c9d6c0', k: 'puff', v: 1, g: -1, r: .12, life: .5 }); break;
       case 'lured': if (L.ok('lured' + e.f.type, T, .9)) this.text('走這邊！', e.f.x, e.f.y - .85, { icon: e.fl, size: .25, life: .9, up: .35 }); break;
+      case 'callGuests':
+        if (L.ok('callGuests', T, 1.2)) this.text('攔客 ×' + e.n, e.s.x, e.s.y - 1, {size:.31,c:'#c5ff98',line:'#173528',life:.8,pop:1}); break;
+      case 'pushResist':
+        if (L.ok('pushResist', T, 4)) this.text(e.f.ring ? '繞圈不退' : '推退減弱',e.f.x,e.f.y-.93,{size:.26,c:'#ffe690',life:.8}); break;
+      case 'chipIce':
+        this.burst(e.f.x,e.f.y-.45,5,{c:['#c0f4ff','#fff'],k:'sq',life:.35,v:2.1});
+        if(L.ok('chipIce', T, 1.5)) this.text('破冰 +25%',e.f.x,e.f.y-.9,{size:.29,c:'#b7f4ff',line:'#12375c',life:.75,pop:1}); break;
       case 'shield': this.ring(e.f.x, e.f.y - .2, 1.8, '#ffc6d6', { life: .55, w: .08, fill: 'rgba(255,190,210,.14)' }); break;
       case 'leap': this.burst(e.f.x, e.f.y + .1, 7, { c: ['#a7e8f5', '#fff'], v: 2.6, up: 1.5, life: .5 }); break;
       case 'wind': e.f._wind = T; break;
@@ -565,6 +572,23 @@ class View {
     if (f.gush > 0 && this.fx && Math.random() < .08) this.burst(f.x + (Math.random() - .5) * .4, f.y - .4, 1, { c: ['#ff9dbd', '#ffd46b'], k: 'star', v: .5, g: -1.2, life: .6, r: .08 });
     if (f.shield > 0) { g.strokeStyle = 'rgba(255,214,226,.95)'; g.fillStyle = 'rgba(255,190,214,.24)'; g.lineWidth = S * .045; g.beginPath(); g.ellipse(x, y - S * .36, S * .4, S * .46, 0, 0, TAU); g.fill(); g.stroke(); }
     if ((f.stun > 0 || burp) && f.frz <= 0) this.stars(x, top + S * .02, t); if (f.hid && f.seen <= 0) return;
+    if (f.shield > 0 && f.shieldMax > 0) {
+      const w=S*.62,h=Math.max(4,S*.095),left=x-w/2,barY=y-S*.028;
+      g.fillStyle=INK; g.fillRect(left-1.5,barY-1.5,w+3,h+3);
+      g.fillStyle='#654050'; g.fillRect(left,barY,w,h);
+      g.fillStyle='#ff91ba'; g.fillRect(left,barY,w*clamp(f.shield/f.shieldMax,0,1),h);
+      g.fillStyle='#ffd9e4'; g.fillRect(left,barY,w*clamp(f.shield/f.shieldMax,0,1),h*.33);
+    }
+    if (f.caller && f.held > 0 && G.time-f.caller.at<f.caller.duration) {
+      const c=f.caller, age=G.time-c.at, k=clamp(Math.min(age/.18,(c.duration-age)/.18),0,1);
+      const bird=this.sprite('hawkerBird',48,48,24,24,ctx=>{
+        ctx.translate(0,47);
+        A.T(ctx,A.E(0,-47,18,18),'#ffef9c','#ffc236',{lw:2.4});
+        A.V.hawker(ctx);
+      });
+      const bx=lerp(this.px(c.x),x+(c.x>f.x?1:-1)*S*.35,k), by=lerp(this.py(c.y-.6),y-S*.39,k)-S*(.28*Math.sin(k*Math.PI)+.045*Math.sin(t*13));
+      this.blit(bird,bx,by,.82,.82,Math.sin(t*10)*.15); this.base();
+    }
     if (f.held > 0 && f._stuck === 'pen') this.put(this.icon('pen'), x + S * (f.boss ? .5 : .28), top + S * .02 + Math.sin(t * 6) * S * .03, this.u * .62);
     if (f.carry) {
       g.save(); g.translate(x,y-S*.06); g.scale(S/64,S/64);
@@ -591,7 +615,14 @@ class View {
     if (h.id === 'cat') return; this.base();
   }
   drawTable() { const G = this.game, k = clamp(G.lives / G.maxLives, 0, 1), n = Math.ceil(k * 6), x = this.px(G.goal.x), y = this.py(G.goal.y + .34); this.hitT += 1 / 60; const q = this.hitT < .35 ? Math.sin(this.hitT * 60) * .06 * (1 - this.hitT / .35) : 0; this.blit(this.sprite('table' + n, 120, 92, 60, 80, g => A.table(g, n / 6)), x, y, .98, .98, q); }
-  drawGate(e) { const x = clamp(e.xs[0], .25, 7.75), top = e.ys[0] < 0; this.blit(this.sprite('gate', 124, 112, 62, 98, g => A.gate(g)), this.px(top ? e.xs[0] : x), this.py(top ? .96 : e.ys[0] >= 10 ? (this.phone ? 9.70 : 9.84) : Math.min(e.ys[0] + .3, 9.92)), .84, .84); }
+  drawGate(e) {
+    if(this.game.stage.shuffle){
+      const G=this.game, n=G.due, lane=G.spawns.indexOf(e);
+      const on=G.waveSpec(n)?.some(q=>q.lane===lane), x=this.px(e.xs[0]),y=this.py(e.ys[0]),S=this.S;
+      if(on){this.base();const c=this.g;c.save();c.strokeStyle='#ffdf71';c.lineWidth=S*.07;c.fillStyle='rgba(255,207,65,.25)';c.beginPath();c.arc(x,y-.1*S,S*(.49+.04*Math.sin(this.t*5)),0,TAU);c.fill();c.stroke();c.restore();}
+      this.blit(this.sprite('gate',124,112,62,98,g=>A.gate(g)),x,y+.28*S,.72,.72,0,on?1:.42);this.base();return;
+    }
+    const x = clamp(e.xs[0], .25, 7.75), top = e.ys[0] < 0; this.blit(this.sprite('gate', 124, 112, 62, 98, g => A.gate(g)), this.px(top ? e.xs[0] : x), this.py(top ? .96 : e.ys[0] >= 10 ? (this.phone ? 9.70 : 9.84) : Math.min(e.ys[0] + .3, 9.92)), .84, .84); }
 
   drawShot(h) {
     if (h.delay > 0) return; const S = this.S, g = this.g, x = this.px(h.x), y = this.py(h.y) - (h.z || 0) * S, name = SHOTNAME(h); let rot = 0, k = 1; const s = this.sprite('b:' + name, 116, 60, 58, 30, q => A.SHOT[name](q));

@@ -161,7 +161,12 @@ class Game {
   waveSpec(n) {
     if (this.nextWaves[n]) return this.nextWaves[n];
     const s = this.endless ? genWave(n, new RNG((this.opts.seed ?? 1) * 7919 + n * 104729)) : this.stage.waves[n - 1];
-    return this.nextWaves[n] = s ? parseWave(s, this.stage.spawns) : null;
+    const wave = s ? parseWave(s, this.stage.spawns) : null;
+    if (wave && this.stage.shuffle) {
+      const count=this.spawns.length, offset=new RNG((this.opts.seed ?? 1)*7919+n*104729).int(count);
+      for (const u of wave) u.lane=(u.lane+offset)%count;
+    }
+    return this.nextWaves[n] = wave;
   }
   wavePreview(n) { const w = this.waveSpec(n); if (!w) return []; const m = {}; for (const u of w) m[u.type] = (m[u.type] || 0) + 1; return Object.entries(m).map(([type, count]) => ({ type, count })); }
   /* 頭目的食量：故事關卡用每關自己的倍率，無盡模式跟著波數長 */
@@ -423,6 +428,9 @@ class Game {
     }
     m *= 1 + (f.vulnT > 0 ? f.vuln : 0) + (f.gush > 0 ? .2 : 0);
     if (o.boss && f.boss) m *= o.boss;
+    if (f.frz > 0 && !f.chipped && o.direct && o.s && fl && fl !== 'icy') {
+      f.chipped = true; m *= 1.25; this.emit('chipIce', { f });
+    }
     n *= m;
     if (f.shield > 0) { const a = Math.min(f.shield, n); f.shield -= a; n -= a; if (f.shield <= 0) this.emit('pop', { f }); if (n <= 0) return 0; }
     n = Math.min(n, f.hp); f.hp -= n; f.biteT = 0; f.src = o.s || null;
@@ -462,7 +470,7 @@ class Game {
   }
   slowFoe(f, p, t) { if (f.def.noSlow || f.clean > 0 || f.dash > 0 && !f.boss) return; if (f.boss) p *= .5; if (p >= f.slow || f.slowT <= 0) { f.slow = p; } f.slowT = Math.max(f.slowT, t); }
   stunFoe(f, t) { if (f.clean > 0) return; this.hic(f, t * HIC.stop); if (f.dash > 0 || f.burp > 0) return; t *= (f.boss ? .3 : 1) * (1 - f.cc); if (t < .05) return; f.stun = Math.max(f.stun, t); f.cc = Math.min(.8, f.cc + .3); }
-  freeze(f, t) { if (f.clean > 0) return; this.hic(f, t * HIC.stop); if (f.dash > 0 || f.burp > 0) return; t *= (f.boss ? .3 : 1) * (1 - f.cc) * (f.def.noSlow ? .5 : 1); if (t < .05) return; f.frz = Math.max(f.frz, t); f.cc = Math.min(.8, f.cc + .3); this.emit('freeze', { f }); }
+  freeze(f, t) { if (f.clean > 0) return; this.hic(f, t * HIC.stop); if (f.dash > 0 || f.burp > 0) return; t *= (f.boss ? .3 : 1) * (1 - f.cc) * (f.def.noSlow ? .5 : 1); if (t < .05) return; if (f.frz <= 0) f.chipped = false; f.frz = Math.max(f.frz, t); f.cc = Math.min(.8, f.cc + .3); this.emit('freeze', { f }); }
   burnFoe(f, dps, t) { if (this.pour) t *= RAIN.burn; if (dps >= f.burn || f.burnT <= 0) f.burn = dps; f.burnT = Math.max(f.burnT, t); }
   /* 推回去：同一隻短時間內被推越多，推得越少（PUSH.cap 格推滿，每秒恢復 PUSH.back 格），免得一排頂級雞排把妖怪永遠擋在原地 */
   push(f, d) { this.hic(f, d * HIC.push); if (f.ring) return; if (f.boss || f.dash > 0) d *= .15; d *= Math.max(0, 1 - (f.pk || 0) / PUSH.cap); f.pk = (f.pk || 0) + d; f.d = f.returning ? Math.min(f.edge.len, f.d + d) : Math.max(0, f.d - d); }
@@ -517,7 +525,21 @@ class Game {
     s.atk += dt; if (s.wheelT > 0) s.wheelT -= dt; if (s.extra > 0) s.extra -= dt; if (s.candyT > 0 && (s.candyT -= dt) <= 0) s.candy = 0;
     if (s.mv > 0) { s.mv -= dt; if (s.mv <= 0) { this.recalc(); this.emit('ready', { s }); } return; }
     if (s.tilt > 0) { s.tilt -= dt; return; } if (s.stun > 0) { s.stun -= dt; return; }
-    const t = s.st, k = t.kind; if (k === 'support') return;
+    const t = s.st, k = t.kind; if (k === 'support') {
+      s.cd -= dt; if (s.cd > 0) return;
+      const guests = this.foes.filter(f => !f.gone && !f.boss && !f.def.fly && !f.def.decoy && !f.hid &&
+        f.age >= .2 && f.held <= 0 && f.stun <= 0 && f.frz <= 0 && f.dash <= 0 && !(f.soak > 0) && !(f.leap > 0) &&
+        !(f.calledUntil > this.time) && hyp(f.x - s.x, f.y - s.y) <= t.range)
+        .sort((a,b) => this.remain(a) - this.remain(b)).slice(0, s.def.call[s.lv - 1]);
+      s.cd = guests.length ? s.def.callCd : .15;
+      for (const f of guests) {
+        this.hold(f, s.def.callTime[s.lv - 1]); f.calledUntil = this.time + 10;
+        f.caller = { x:s.x, y:s.y, at:this.time, duration:f.held };
+        f._stuck = 'hawker';
+      }
+      if (guests.length) this.emit('callGuests', { s, n:guests.length });
+      return;
+    }
     s.cd -= dt * this.speedMul(s); if (s.cd > 0) return;
     if (k === 'aura') { this.auraTick(s); return; }
     if (k === 'lay') { const p = this.eggsOf(s) < t.eggs && this.layAt(s); if (!p) { s.cd = .1; return; } s.cd = Math.max(0, s.cd + 1 / t.rate); this.lay(s, p); if (t.twin && this.eggsOf(s) < t.eggs && this.rng.chance(t.twin)) { this.lay(s, this.layAt(s)); this.emit('twin', { s }); } return; }
@@ -558,7 +580,8 @@ class Game {
             const a = 1 + this.rng.int(6), b = 1 + this.rng.int(6), c = 1 + this.rng.int(6), m = a === b && b === c ? 18 : a === b || b === c || a === c ? 3 : 1;
             sh.dmg *= m; s.roll = m; if (m > 1) this.emit('dice', { s, m, d: [a, b, c] }); sh.big = m >= 18; sh.crit = m > 1;
           } else {
-            const a = 1 + this.rng.int(6), m = a >= (this.mod.dice ? 5 : 6) ? 4 : a === 1 ? .5 : 1; sh.dmg *= m; s.roll = m; if (m === 4) { this.emit('dice', { s, m, d: [a] }); sh.crit = true; }
+            const a = 1 + this.rng.int(6), m = a >= (this.mod.dice ? 5 : 6) ? 4 : a === s.lastDie ? 2 : a === 1 ? .5 : 1;
+            s.lastDie = a; sh.dmg *= m; s.roll = m; if (m > 1) { this.emit('dice', { s, m, d: [a] }); sh.crit = true; }
           }
         }
         this.shots.push(sh); break;
@@ -574,7 +597,7 @@ class Game {
           let g = f; if (i) { const c = this.foes.filter(q => !q.gone && hyp(q.x - s.x, q.y - s.y) <= t.range); if (c.length) g = this.rng.pick(c); }
           const T = slow ? .38 : .72 + i * .09, p = this.ahead(g, T);
           const berg = s.type === 'ice' && s.spec === 0 && s.shotN % 4 === 0;
-          this.shots.push({ ...sh, k: 'lob', x0: x, y0: y, x1: p.x + (i ? this.rng.range(-.2, .2) : 0), y1: p.y, T, h: slow ? .7 : 1.7, splash: t.splash * (berg ? 1.25 : 1), slow: t.slow, slowDur: t.slowDur, burn: t.burn, burnDur: t.burnDur, big: berg, frz: berg ? 1.25 : 0, pool: s.type === 'hotpot' && s.spec === 0, dmg: sh.dmg * (berg ? 1.6 : 1) });
+          this.shots.push({ ...sh, k: 'lob', x0: x, y0: y, x1: p.x + (i ? this.rng.range(-.2, .2) : 0), y1: p.y, T, h: slow ? .7 : 1.7, splash: t.splash * (berg ? 1.25 : 1), slow: t.slow, slowDur: t.slowDur, burn: t.burn, burnDur: t.burnDur, big: berg, frz: berg ? 1.6 : 0, pool: s.type === 'hotpot' && s.spec === 0, dmg: sh.dmg * (berg ? 1.6 : 1) });
         }
         break;
       }
@@ -625,7 +648,12 @@ class Game {
         const T = h.D / h.sp, u = h.t / T, r = u < 1 ? Math.sin(u * Math.PI / 2) : Math.cos((u - 1) * Math.PI / 2);
         if (u >= 1 && !h.ret) { h.ret = true; h.hit.clear(); }
         h.x = h.ox + Math.cos(h.a) * h.D * r; h.y = h.oy + Math.sin(h.a) * h.D * r;
-        for (const f of this.foes.slice()) if (!f.gone && !h.hit.has(f.id) && hyp(f.x - h.x, f.y - .12 - h.y) <= h.w * .5 + f.r + .08) { h.hit.add(f.id); if (h.push) this.push(f, h.push); this.bite(f, h.dmg * (h.ret ? h.back : 1), { fl: h.fl, s: h.s, direct: true }); }
+        for (const f of this.foes.slice()) if (!f.gone && !h.hit.has(f.id) && hyp(f.x - h.x, f.y - .12 - h.y) <= h.w * .5 + f.r + .08) { h.hit.add(f.id); if (h.push) {
+            if ((f.boss || f.ring || f.dash > 0 || f.pk >= PUSH.cap * .8) && !(f.resistAt > this.time)) {
+              f.resistAt = this.time + 5; this.emit('pushResist', { f });
+            }
+            this.push(f, h.push);
+          } this.bite(f, h.dmg * (h.ret ? h.back : 1), { fl: h.fl, s: h.s, direct: true }); }
         return u < 2;
       }
       case 'lob': {
@@ -700,7 +728,7 @@ class Game {
     if (z.k === 'egg') {
       if (z.s.sold) return false; if ((z.tick -= dt) > 0) return true; z.tick = .05; const s = z.s, t = s.st, big = s.spec === 0;
       if (!this.foes.some(f => !f.gone && !f.def.fly && !f.def.decoy && f.age > .15 && hyp(f.x - z.x, f.y - z.y) <= z.r + f.r * .4)) return true;
-      this.emit('splash', { x: z.x, y: z.y, R: t.splash, type: 'egg', big }); this.splashAt(z.x, z.y, t.splash, { dmg: t.dmg * this.dmgMul(), fl: s.def.fl, s, big }, big ? f => this.stunFoe(f, .8) : null); return false;
+      this.emit('splash', { x: z.x, y: z.y, R: t.splash, type: 'egg', big }); this.splashAt(z.x, z.y, t.splash, { dmg: t.dmg * this.dmgMul(), fl: s.def.fl, s, big }, f => { if (f.def.fly) return; if (big) this.stunFoe(f, 1.2); else if (!f.boss && !(f.eggWait > this.time) && f.stun <= 0 && f.frz <= 0 && f.clean <= 0 && f.dash <= 0) { this.stunFoe(f, .35); f.eggWait = this.time + 2; } }); return false;
     }
     z.t -= dt; z.tick -= dt; if (z.tick > 0) return z.t > 0;
     if (z.k === 'crack') {
@@ -782,7 +810,10 @@ class Game {
     if (D.aura) {
       if (D.aura === 'clean') { for (const g of this.foes) if (g !== f && !g.gone && hyp(g.x - f.x, g.y - f.y) <= 1.6) { if (g.stun > 0 || g.frz > 0 || g.slowT > 0) { if (!(g.wipe > this.time)) { g.wipe = this.time + 1.2; this.emit('wipe', { f: g }); } g.stun = g.frz = g.slow = g.slowT = 0; } g.clean = .2; } }
       else if (D.aura === 'haste') { for (const g of this.foes) if (g !== f && !g.gone && hyp(g.x - f.x, g.y - f.y) <= 1.6) g.haste = .28; }
-      else if ((f.abT -= dt) <= 0) { f.abT = 5; let n = 0; for (const g of this.foes) if (g !== f && !g.gone && !g.boss && hyp(g.x - f.x, g.y - f.y) <= 1.8) { g.shield = Math.max(g.shield, 82 * this.hpScale(f.wave)); n++; } if (n) this.emit('shield', { f }); }
+      else if ((f.abT -= dt) <= 0) { f.abT = 5; let n = 0; for (const g of this.foes) if (g !== f && !g.gone && !g.boss && g.def.aura !== 'shield' && hyp(g.x - f.x, g.y - f.y) <= 1.8) {
+        const cap = 82 * this.hpScale(f.wave);
+        if (g.shield < cap) { g.shield = g.shieldMax = cap; n++; }
+       } if (n) this.emit('shield', { f }); }
       return;
     }
     /* 五鬼搬運：邊走邊拿錢，餵飽就還 */
@@ -924,15 +955,15 @@ class Game {
     return { v: 1, nw: this.total, o: { stage: this.stage.id, ...(this.opts.eventId ? { eventId:this.opts.eventId, round:this.opts.round } : {}), diff: this.diff.id, loadout: this.loadout, hero: this.opts.hero, perks: this.opts.perks, seed: this.opts.seed, challenge: !!this.opts.challenge, daily: this.daily.map(d => d.id) },
       rs: this.rng.s, coins: this.coins, lives: this.lives, maxLives: this.maxLives, wave: this.wave, paid: this.paid, cards: this.cards, cardDue: this.cardDue, offer: this.offer, rerolls: this.rerolls, clawN: this.clawN, hand: this.hand, stampN: this.stampN, stats: this.stats, time: this.time, mod: this.mod,
       used: this.used, ring: this.rings.map(r => [r.id, r.i]), plus: this.extraPlots, props: this.props.map(p => [p.k === 'chef' && p.on ? 1 : 0, Math.round(p.cd), p.times]),
-      cd: [this.spell.crack.cd, this.spell.extra.cd], stalls: this.stalls.map(s => ({ t: s.type, lv: s.lv, sp: s.spec, c: s.plot.c, r: s.plot.r, i: s.invest, m: s.mode, f: s.fed, d: Math.round(s.dealt), fs: s.freeSpec, ...(s.type === 'egg' ? { e: this.eggsOf(s) } : {}) })), h: h && { x: h.x, y: h.y, lv: h.lv, xp: h.xp, sk: h.skill, d: h.dealt } };
+      cd: [this.spell.crack.cd, this.spell.extra.cd], stalls: this.stalls.map(s => ({ t: s.type, lv: s.lv, sp: s.spec, c: s.plot.c, r: s.plot.r, i: s.invest, m: s.mode, f: s.fed, d: Math.round(s.dealt), fs: s.freeSpec, ...(s.type === 'sausage' && s.lastDie ? { die:s.lastDie } : {}), ...(s.type === 'hawker' ? { callCd:s.cd } : {}), ...(s.type === 'egg' ? { e: this.eggsOf(s) } : {}) })), h: h && { x: h.x, y: h.y, lv: h.lv, xp: h.xp, sk: h.skill, d: h.dealt } };
   }
   static load(d) {
-    const st = NM.stageById(d.o.stage), g = new Game({ ...d.o, was: !!st.was && d.nw !== st.waves.length, daily: (d.o.daily || []).map(id => NM.DAILY_MODS.find(m => m.id === id)).filter(Boolean) });
+    const st = d.o.eventId ? NM.festStage(d.o.eventId,d.o.round) : NM.stageById(d.o.stage), g = new Game({ ...d.o, was: !!st.was && d.nw !== st.waves.length, daily: (d.o.daily || []).map(id => NM.DAILY_MODS.find(m => m.id === id)).filter(Boolean) });
     Object.assign(g, { coins: d.coins, lives: d.lives, maxLives: d.maxLives, wave: d.wave, paid: d.paid, cards: d.cards, cardDue: d.cardDue, offer: d.offer, rerolls: d.rerolls, clawN: d.clawN, hand: d.hand, stampN: d.stampN, stats: d.stats, time: d.time, mod: { ...BASE_MODS, ...d.mod } });
     g.rng.s = d.rs; g.spell.crack.cd = d.cd[0]; g.spell.extra.cd = d.cd[1]; g.idle = 99;
     if (d.used) g.used = d.used; for (const [id, i] of d.ring || []) g.putRing(id, i); for (const [c, r] of d.plus || []) if (!g.plotAt[c + ',' + r]) g.addPlot(c, r);
     (d.props || []).forEach(([on, cd, n], i) => { const p = g.props[i]; if (p) { p.on = !!on; p.cd = cd; p.times = n; p.t = 1.5; } });
-    for (const s of d.stalls) { const p = g.plotAt[s.c + ',' + s.r]; if (!p || !STALLS[s.t]) continue; const n = g.newStall(s.t, p, s.lv, s.i); n.spec = s.sp; n.mode = s.m; n.fed = s.f; n.dealt = s.d; n.freeSpec = !!s.fs; n.keep = s.e | 0; }
+    for (const s of d.stalls) { const p = g.plotAt[s.c + ',' + s.r]; if (!p || !STALLS[s.t]) continue; const n = g.newStall(s.t, p, s.lv, s.i); n.spec = s.sp; n.mode = s.m; n.fed = s.f; n.dealt = s.d; n.freeSpec = !!s.fs; n.keep = s.e | 0; if (s.die) n.lastDie = s.die; if (Number.isFinite(s.callCd)) n.cd = s.callCd; }
     if (g.hero && d.h) Object.assign(g.hero, { x: d.h.x, y: d.h.y, tx: d.h.x, ty: d.h.y, lv: d.h.lv, xp: d.h.xp, skill: d.h.sk, dealt: d.h.d });
     g.recalc(); for (const s of g.stalls) for (let i = 0; i < s.keep; i++) { const p = g.layAt(s); if (p) g.zones.push({ k: 'egg', x: p.x, y: p.y, r: .3, t: 1e9, tick: 0, s, at: -9 }); }
     g.ev.length = 0; return g;

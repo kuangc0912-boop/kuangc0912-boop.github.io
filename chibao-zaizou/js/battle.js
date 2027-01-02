@@ -187,7 +187,7 @@ class Battle {
   }
   slotStats() {
     const q = this.ui.sel, e = $('insSt'), g = this.game; if (!q || !e) return; const t = q.st, d = q.def, n = v => v >= 10 ? Math.round(v) : +v.toFixed(1);
-    if (d.kind === 'support') { const u = q.lv < Math.min(3, g.cap) ? [d.haste[q.lv], d.tip[q.lv]] : [t.giveHaste, t.giveTip]; e.innerHTML = `<span>${q.lv < Math.min(3, g.cap) ? '升級後：' : '現在：'}快 ${Math.round(u[0] * 100)}%</span><span>多賺 ${Math.round(u[1] * 100)}%</span>`; return; }
+    if (d.kind === 'support') { const u = q.lv < Math.min(3, g.cap) ? [d.haste[q.lv], d.tip[q.lv]] : [t.giveHaste, t.giveTip]; e.innerHTML = `<span>${q.lv < Math.min(3, g.cap) ? '升級後：' : '現在：'}快 ${Math.round(u[0] * 100)}%</span><span>多賺 ${Math.round(u[1] * 100)}% · 攔 ${d.call[q.lv < Math.min(3,g.cap) ? q.lv : q.lv-1]} 隻</span>`; return; }
     const nx = q.lv < Math.min(3, g.cap) ? d.dmg[q.lv] * t.mul * (1 + t.boost) : 0; e.innerHTML = `<span>威力 ${n(t.dmg)}${nx ? `<em> → ${n(nx)}</em>` : ''}</span>${d.kind === 'lay' ? `<span>路上 ${g.eggsOf(q)}/${t.eggs} 顆蛋</span>` : `<span>每秒 ${n(t.rate * (t.kind === 'aura' ? 1 : g.speedMul(q)))} 次</span>`}<span>範圍 ${n(t.range)}</span><span>${q.mv > 0 ? '準備中' : `餵飽 ${q.fed} 隻`}</span>`;
   }
   /* 寬螢幕右側空著的時候，列出下一波的妖怪和口味 */
@@ -426,7 +426,7 @@ const FORK = [
 const mate = (k, text, when) => ({ key: 'p_' + k, any: 1, ok: 1, text, when: b => b.game.wave > 0 && b.game.props.some(p => p.k === k && !p.on) && when(b.game), at: b => { const p = b.game.props.find(q => q.k === k); return { x: p.x, y: p.y }; }, done: b => b.used.prop || b.ui.prop && b.ui.prop.k === k });
 const FIRST = [
   { key: 'bring3', any: 1, ok: 1, text: '只能帶<b>三種攤位</b>，同一種可以擺好幾台。', when: b => b.game.stage.bring && b.game.phase === 'build', done: b => b.game.wave > 1 },
-  { key: 'half', any: 1, ok: 1, text: '這關只有<b>十份基本供品</b>，別讓妖怪溜走。', when: b => b.game.stage.lives && b.game.phase === 'build', done: b => b.game.wave > 1 },
+  { key: 'half', any: 1, ok: 1, text: b => `這關有<b>${b.game.maxLives} 份供品</b>，別讓妖怪溜走。`, when: b => b.mode.k === 'stage' && b.game.stage.lives && b.game.phase === 'build', done: b => b.game.wave > 1 },
   { key: 'freeTrain', any: 1, ok: 1, text: '<b>小火車免費</b>！等妖怪走上鐵軌再發車。', when: b => b.game.stage.free && b.game.phase === 'build', done: b => b.game.wave > 1 },
   { key: 'cap2', any: 1, ok: 1, text: '這關最多<b>二級</b>，多擺幾台，讓妖怪一路吃。', when: b => b.game.stage.cap && b.game.phase === 'build', done: b => b.game.wave > 1 },
   { key: 'mist2', any: 1, ok: 1, text: '霧特別濃！靠近路邊擺攤，或開風扇吹散濃霧。', when: b => b.game.stage.fog === 2 && b.game.phase === 'build', done: b => b.game.wave > 1 },

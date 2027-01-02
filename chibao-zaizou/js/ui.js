@@ -130,7 +130,7 @@ class App {
     if (this.gated) $('homeIn').innerHTML = `<button class="btn big" data-act="enter">${this.goOn() ? `<span>接著玩<small style="display:block;font-size:14px">${where}，第 ${r.g.wave + 1} 波</small></span>` : '點一下開始'}</button>${!S.ok ? '<p class="hear sm warn"><b>這個瀏覽器不讓網頁存檔，關掉就要從頭玩。</b><br>請關掉無痕模式，或換一個瀏覽器開。</p>' : n ? `<p class="hear sm">進度有存：已經過了 ${n} 關</p>` : ''}<p class="hear">${d.set.mute ? HUSH + '目前是靜音，等一下可以打開' : SND + '有音樂，記得開聲音'}</p>${NM.Stat.news ? '<p class="hear sm">遊戲會匿名記錄過關情況，用來調整難度。<br>不記名字和位置，可以在設定關掉。</p>' : ''}`;
     else $('homeIn').innerHTML = `<div class="top1">` + (r ? `<button class="btn big" data-act="resume"><span>繼續玩<small style="display:block;font-size:14px">${where}，第 ${r.g.wave + 1} 波</small></span></button>` : `<button class="btn big" data-act="${first ? 'prep' : 'map'}" data-v="0">開始玩</button>`) + this.horn() + '</div>'
       + `<div class="two three">${r ? '<button class="btn paper sm" data-act="map">關卡地圖</button>' : `<button class="btn paper sm" data-act="endless"><span>不夜城${S.endless() ? '' : LOCK}<small>沒有終點</small></span></button>`}<button class="btn paper sm${S.dailyOpen() && !doneToday ? ' dot' : ''}" data-act="daily"><span>今日特餐<small>每天一關</small></span></button><button class="btn paper sm${S.canSign() ? ' dot' : ''}" data-act="today"><span>每日任務${Q ? '' : LOCK}<small>${S.canSign() ? '簽到領獎' : Q ? Q.got.every(Boolean) ? '全部完成' : `完成 ${Q.got.filter(Boolean).length}／3` : '天天有獎'}</small></span></button></div>`
-      + Object.entries(NM.FESTIVALS).filter(([id])=>S.festivalOpen(S.today(),id)).map(([id,a])=>`<button class="btn sun wide sm" style="margin-top:6px;min-height:44px" data-act="festival" data-v="${id}">${a.name} · ${a.permanent ? '特殊關卡 '+a.levels.filter((_,j)=>d.festivalMarks[id+j]).length+'／'+a.levels.length : d.skins.includes(a.skin) ? '再挑戰' : '贏' + NM.SKINS[a.skin].name}</button>`).join('')
+      + Object.entries(NM.FESTIVALS).filter(([id,a])=>!a.nested && S.festivalOpen(S.today(),id)).map(([id,a])=>`<button class="btn sun wide sm" style="margin-top:6px;min-height:44px" data-act="festival" data-v="${id}">${a.name} · ${a.permanent ? '特殊關卡 '+['special','wild'].reduce((n,k)=>n+NM.FESTIVALS[k].levels.filter((_,j)=>d.festivalMarks[k+j]).length,0)+'／5' : d.skins.includes(a.skin) ? '再挑戰' : '贏' + NM.SKINS[a.skin].name}</button>`).join('')
       + `<nav class="dock"><button data-act="help"${d.tut.help || first ? '' : ' class="dot"'}>${art('bust:ama', 34)}玩法</button><button data-act="perks"${free > 0 ? ' class="dot"' : ''}>${art('icon:star', 34)}強化</button><button data-act="codex">${art('foe:gho', 34)}圖鑑</button><button data-act="shop"${S.passReady() || S.items() && !d.tut.shop ? ' class="dot"' : ''}>${art('icon:token', 34)}商店</button><button data-act="settings">${GEAR}設定</button></nav>`;
     NM.paintArt($('homeIn')); this.homeLayout(); this.askToday();
   }
@@ -200,7 +200,7 @@ class App {
     const pool = NM.STALL_ORDER.slice(), round = index === undefined ? Math.max(0, a.levels.findIndex((_,i)=>!S.d.festivalMarks[id+i])) : Number(index);
     if (!a.levels[round]) return;
     const st = NM.festStage(id,round);
-    this.plan = { mode: { k:'festival', eventId:id, round }, st, pool, mods:[], picks:S.loadout(pool,st.must || []) };
+    if ($('pg')) $('pg').scrollTop=0; this.plan = { mode: { k:'festival', eventId:id, round }, st, pool, mods:[], picks:S.loadout(pool,st.must || []) };
     this.prepDraw(); this.signAsk = S.today();
   }
   daily() { const p = S.dailyPlan(); this.plan = { mode: { k: 'daily', date: p.date, reward: p.reward }, st: NM.stageById(p.stage), pool: NM.STALL_ORDER, mods: p.mods, seed: p.seed, picks: S.loadout(NM.STALL_ORDER) }; this.prepDraw(); }
@@ -212,6 +212,10 @@ class App {
     const body = [];
     if (mode.k === 'festival') {
       const id = mode.eventId || 'spring', a = NM.FESTIVALS[id], i = mode.round || 0, own = d.skins.includes(a.skin);
+      if(a.permanent) body.push('<div class="two" style="margin-bottom:8px">'+['special','wild'].map(k=>{
+        const group=NM.FESTIVALS[k], done=group.levels.filter((_,j)=>d.festivalMarks[k+j]).length;
+        return `<button class="btn sm ${id===k?'jade':'paper'}" style="min-height:44px;padding:4px" data-act="festival" data-v="${k}" aria-pressed="${k===id}">${k==='special'?'經典':'奇襲'} ${done}／${group.levels.length}${k==='wild'&&!done?' · 新':''}</button>`;
+      }).join('')+'</div>');
       if (a.levels.length>1) body.push(`<div class="two" style="display:grid;grid-template-columns:repeat(${a.levels.length},minmax(0,1fr));gap:5px">${a.levels.map((q,j)=>`<button style="min-height:52px;padding:4px 1px;font-size:14px;line-height:1.4" class="btn sm ${i===j?'sun':'paper'}" aria-pressed="${i===j}" data-act="festival" data-v="${id}/${j}">${d.festivalMarks[id+j]?'已過':'第'+(j+1)+'關'}<br>${q.title}</button>`).join('')}</div>`);
       body.push(`<div class="item">${art('stall:boba:2::'+a.skin,64,74)}<div class="tx"><b>${!a.permanent && NM.festivalDemo?'搶先玩':a.dates} · ${NM.SKINS[a.skin].name}</b><br>${a.levels[i].tip}<br>${own?'已取得永久花色，可在商店換上。':a.levels.length>1?'集章 '+a.levels.filter((_,j)=>d.festivalMarks[id+j]).length+'／'+a.levels.length+' · 全過送永久花色':'首勝送永久花色。'}</div></div>`);
       if(a.permanent) body.push(`<div class="note">任選一關 · ${st.waves.length} 波 · ${st.lives} 份供品。可借所有攤位，永久強化與道具停用。</div>`);
@@ -219,7 +223,7 @@ class App {
     }
     if ((mode.k === 'stage' || mode.k === 'challenge') && d.stars[st.id]) body.push(`<button class="item go" style="width:100%;min-height:52px" data-act="challenge" aria-pressed="${mode.k === 'challenge'}">${art('icon:star',36)}<span class="tx"><b>${mode.k === 'challenge' ? '挑戰中 · 點此回一般關卡' : '加碼挑戰'}${d.challenges[st.id] ? '（已完成）' : ''}</b><br>中辣，速度 +15%，食量 +20%。首次完成送 30 代幣。</span></button>`);
     if (mode.k === 'daily') body.push(this.lineup(picks,true),`<div class="lbl">今日規則</div><div class="note hot"><b>${st.id} ${st.name}</b>，所有攤位都能用。永久強化和道具都不能用。${d.daily.date === mode.date && d.daily.done ? '今天已經領過獎了，再玩只拿 10 枚代幣。' : `過關拿 ${mode.reward} 枚代幣。`}</div><div class="list" style="margin-top:9px">${P.mods.map(m => `<div class="item"><div class="tx"><b>${m.name}</b><br>${m.desc}</div></div>`).join('')}</div>`);
-    if (mode.k === 'endless') body.push(`<div class="note hot">沒有終點，妖怪越來越難餵飽，看你能撐幾波。每 10 波有一隻頭目。${d.best ? `最佳紀錄：第 ${d.best} 波。` : ''}</div>`);
+    if (mode.k === 'endless') body.push(`<div class="note hot">挑戰無盡波次，每 10 波有頭目。粉紅條是護盾，先用甜食餵飽椅仔姑，她們無法互相補盾。${d.best ? `最佳紀錄：第 ${d.best} 波。` : ''}</div>`);
     for (const t of fresh) { const s = STALLS[t]; body.push(`<div class="item" style="background:#ffe08a">${art('stall:' + t + ':1', 60, 76)}<div class="tx"><span class="tag">新攤位</span> <b>${s.name}</b> ${NM.chip(s.fl)} ${NM.roleChip(t)}<br>${s.how}<br><span class="use">${s.use}</span></div></div><div class="show" style="margin:8px 0 10px">${NM.demo(t, Math.min(760, this.root.clientWidth - 24) - 5, 150)}</div>`); }
     if (st.hint && mode.k !== 'endless' && mode.k !== 'festival') body.push(`<div class="note" style="margin-top:9px">${st.hint}</div>`);
     const forks = Math.max(...Object.values(st.edges).map(e => (e.next || []).length)); if (forks > 1) body.push(`<button class="item go" style="margin-top:9px;width:100%" data-act="fork" data-v="${forks}">${art('foe:mky', 46)}<span class="tx"><b>這張地圖有${forks > 2 ? '三' : '兩'}條路</b><br>妖怪會走哪一條？點這裡看示範。</span>${NM.PLAYICON}</button>`);
@@ -244,10 +248,10 @@ class App {
       rows.push({special:!!secret,html:`<div style="padding:5px 0;border-top:1px solid #623c3926"><b>${A.short}＋${B.short}</b>　${fx}${bonus?' · '+bonus:''}</div>`});
     }
     rows.sort((a,b)=>+b.special-+a.special);
-    const attacks={boba:'快速連發',cutlet:'整排來回',ice:'範圍減速',stinky:'範圍增傷',sausage:'擲骰拚倍數',tanghulu:'遠射破隱',hotpot:'範圍灼燒',soda:'連鎖彈射',egg:'路上放蛋',hawker:'鄰攤加速'};
+    const attacks={boba:'快速連發',cutlet:'整排來回',ice:'範圍減速',stinky:'範圍增傷',sausage:'擲骰拚倍數',tanghulu:'遠射破隱',hotpot:'範圍灼燒',soda:'連鎖彈射',egg:'爆炸短暈',hawker:'攔客加速'};
     const cards=picks.map(t=>{const s=STALLS[t];return `<span style="display:flex;align-items:center;gap:4px;text-align:left;background:#fff1d0;border-radius:10px;padding:5px 2px">${art('food:'+t,30)}<span><b>${s.short}</b> ${s.fl?FL[s.fl].name:'輔助'}<br><small style="font-size:12px">${attacks[t]||s.role}</small></span></span>`}).join('');
     return `<section class="note" style="text-align:left;font-size:14px;line-height:1.45;color:#38243b;background:#fffbef"><b>我的出戰攤位 · ${picks.length} 攤</b><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));gap:4px;margin:6px 0">${cards}</div>
-    <b>我的攻擊組合</b><p style="font-size:13px;margin:3px 0">${rows.length?'把兩攤擺在同一路段，讓同一隻妖怪在 3.5 秒內吃到兩種口味。觸發後冷卻 1.7 秒。':'目前沒有口味組合。選兩攤不同口味就能搭配。'}${picks.includes('hawker')?'叫賣只幫忙，不觸發組合。':''}</p>
+    <b>我的攻擊組合</b><p style="font-size:13px;margin:3px 0">${rows.length?'把兩攤擺在同一路段，讓同一隻妖怪在 3.5 秒內吃到兩種口味。觸發後冷卻 1.7 秒。':'目前沒有口味組合。選兩攤不同口味就能搭配。'}${picks.includes('hawker')?'叫賣能攔客和加速，不觸發口味組合。':''}</p>
     ${rows.slice(0,2).map(q=>q.html).join('')}${rows.length>2?`<details><summary style="cursor:pointer;line-height:44px;color:#116457">全部 ${rows.length} 組搭配</summary>${rows.slice(2).map(q=>q.html).join('')}</details>`:''}
     ${edit?'<button class="btn jade sm wide" style="min-height:44px" data-act="editTeam">換攤位 · 先取消再選新的</button>':''}</section>`;
   }
@@ -262,7 +266,7 @@ class App {
       m.opened = S.today();
     }
     const P = this.plan, d = S.d, daily = P.mode.k === 'daily'; if (!P.st.bring && P.mode.k !== 'festival') d.loadout = P.picks.slice(); S.soon(); this.snd.play('tap'); this.last = P;
-    const opts = { stage: P.st.id, ...(P.mode.eventId ? {eventId:P.mode.eventId,round:P.mode.round} : {}), diff: P.mode.k === 'stage' ? d.diff : 1, loadout: P.picks.slice(), hero: d.hero, perks: daily || P.mode.eventId === 'special' ? {} : { ...d.perks }, seed: P.seed || (Math.random() * 1e9) | 0, daily: P.mods, challenge: P.mode.k === 'challenge', clawDay: new Date().toDateString() }; this.show('battle'); this.battle.begin({ ...P.mode }, opts); log('start', { m: modeId(P.mode), df: opts.diff, h: opts.hero });
+    const opts = { stage: P.st.id, ...(P.mode.eventId ? {eventId:P.mode.eventId,round:P.mode.round} : {}), diff: P.mode.k === 'stage' ? d.diff : 1, loadout: P.picks.slice(), hero: d.hero, perks: daily || NM.FESTIVALS[P.mode.eventId]?.permanent ? {} : { ...d.perks }, seed: P.seed || (Math.random() * 1e9) | 0, daily: P.mods, challenge: P.mode.k === 'challenge', clawDay: new Date().toDateString() }; this.show('battle'); this.battle.begin({ ...P.mode }, opts); log('start', { m: modeId(P.mode), df: opts.diff, h: opts.hero });
   }
   resume() { const r = S.d.run; if (!r) return this.map(); try { const m = r.mode; this.plan = this.last = { mode: m, st: m.eventId ? NM.festStage(m.eventId,m.round) : NM.stageById(r.g.o.stage), picks: r.g.o.loadout.slice(), pool: m.k === 'daily' || m.k === 'festival' ? NM.STALL_ORDER : S.stalls(), mods: (r.g.o.daily || []).map(id => NM.DAILY_MODS.find(q => q.id === id)).filter(Boolean), seed: m.k === 'daily' ? r.g.o.seed : 0 }; this.show('battle'); this.battle.begin({ ...m }, null, JSON.parse(JSON.stringify(r.g))); } catch (e) { S.d.run = null; S.put(); this.home(); this.toast('舊的進度讀不出來，重新開始'); } }
   retry() { if (this.last?.mode.k === 'festival' && !S.festivalOpen(S.today(),this.last.mode.eventId || 'spring')) return this.toast('活動已結束，舊局可以繼續玩');
@@ -372,7 +376,10 @@ class App {
   helpBox(back) { this.helpUp = back; this.onClose = () => { this.helpUp = null; back(); }; this.modal(`<h2>玩法說明</h2>${this.helpBody()}<div class="stack stick"><button class="btn wide" data-act="close">回到暫停選單</button></div>`, { lg: true }); }
   helpBody() {
     const it = (a, h, x) => `<div class="item">${a}<div class="tx"><b>${h}</b><br>${ln(x)}</div></div>`, mine = S.stalls();
-    return `<div class="lbl">怎麼玩</div><div class="list">${it('<b class="num">1</b>', '擺攤位', '先點攤位，再點格子。也可以按住攤位，直接拖過去。')}${it('<b class="num">2</b>', '按「開始」', '妖怪會沿著路走向供桌，攤位會自動餵牠們。')}${it('<b class="num">3</b>', '餵飽就賺錢', '頭上的條滿了就是飽了，牠會付錢離開。拿錢擺更多攤位，或是升級。')}</div>
+    return `<details class="note" style="margin:10px 0"><summary style="font-weight:900;cursor:pointer;line-height:42px">新玩法 · 攔客、破冰和拆盾</summary>
+    <p>椅仔姑不能互相補盾。腳下的粉紅條越短，剩下的盾就越少。金魅會解除冰凍和減速，先餵她甜的。</p>
+    <p>叫賣攤每 8 秒派出五色鳥，升滿可同時攔住 3 隻地面小怪。香腸連續擲到相同點數，至少有 2 倍威力。賭王另外算。</p>
+    <p>溫泉蛋能炸暈小怪。用剉冰配甜食凍住後，其他口味第一次直接命中多 25% 威力。大雞排連續推同一隻，推退距離會縮短。</p></details><div class="lbl">怎麼玩</div><div class="list">${it('<b class="num">1</b>', '擺攤位', '先點攤位，再點格子。也可以按住攤位，直接拖過去。')}${it('<b class="num">2</b>', '按「開始」', '妖怪會沿著路走向供桌，攤位會自動餵牠們。')}${it('<b class="num">3</b>', '餵飽就賺錢', '頭上的條滿了就是飽了，牠會付錢離開。拿錢擺更多攤位，或是升級。')}</div>
       <div class="lbl">怎麼算輸贏</div><div class="list">${it(art('icon:star', 46), '贏', '每一波都擋下來就過關。供品剩越多，星星越多。')}${it(art('icon:peach', 46), '輸', '沒餵飽的妖怪走到供桌，會偷走供品。左上角的供品變成 0 就輸了。')}</div>
       <div class="lbl">攤位</div><div class="list">${it(art('stall:boba:3', 46, 56), '升級', '點一下擺好的攤位，再按「升級」。升到 4 級的時候，可以二選一。')}${it(art('stall:boba:2', 46, 56), '搬家', '按住擺好的攤位，拖到別格。')}${it(`<span class="quad">${art('stall:boba:1', 23, 28)}${art('stall:boba:1', 23, 28)}</span>`, '合併', '把兩台一模一樣的疊在一起，直接升一級。')}</div>
       <div class="lbl">口味</div><div class="list">${it(`<span class="quad">${['sweet', 'salty', 'spicy', 'icy'].map(f => fl(f, 23)).join('')}</span>`, '頭上的圖，是牠愛吃的口味', '給愛吃的，威力多一半，錢也多拿一點。給討厭的，威力只剩六成。')}${it(`<span class="quad">${fl('sweet', 30)}${fl('icy', 30)}</span>`, '同一隻吃到兩種口味', '會多一個效果。例如甜加冰，會把牠凍住。全部的組合在首頁的「圖鑑」。')}</div>

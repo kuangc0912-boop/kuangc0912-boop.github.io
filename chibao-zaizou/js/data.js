@@ -94,18 +94,18 @@ const STALLS = {
     desc: '比臉大的雞排飛出去，還會飛回來。', role: '一整排',
     how: '一次餵一整排，飛回來再餵一次。', use: '適合擺在轉彎的地方，對著直路丟。',
     spec: [
-      { name: '比臉還大', desc: '雞排變超大片，飛回來威力不減，還會把妖怪往後推。', dmg: 128, rate: 0.85, range: 2.8 },
+      { name: '比臉還大', desc: '雞排變超大片，飛回來威力不減，還會把妖怪往後推。連續推退會變短，頭目特別難推。', dmg: 128, rate: 0.85, range: 2.8 },
       { name: '雞排三兄弟', desc: '一次丟三片，餵到的範圍更寬。', dmg: 66, rate: 0.9, range: 2.6 },
     ],
   },
   ice: {
     name: '剉冰攤', short: '剉冰', sign: '冰', fl: 'icy', kind: 'splash', vendor: '琵鷺',
     cost: [75, 70, 120, 260], dmg: [7, 13, 22], rate: [0.8, 0.85, 0.9], range: [2.0, 2.15, 2.3],
-    splash: [0.9, 1.0, 1.1], slow: [0.35, 0.42, 0.5], slowDur: 1.6,
-    desc: '一碗下去，走路都慢了。', role: '減速',
-    how: '一次餵一小群，還讓牠們走慢 {slow}%。', use: '適合擺在路的前段，後面多餵幾口。',
+    splash: [0.9, 1.0, 1.1], slow: [0.35, 0.42, 0.5], slowDur: 1.8,
+    desc: '配甜食凍住小怪，趁機破冰！', role: '減速',
+    how: '讓附近妖怪走慢 {slow}%。凍住後，其他口味首次直接命中多 25% 威力。', use: '適合擺在路的前段，後面多餵幾口。',
     spec: [
-      { name: '芒果冰山', desc: '每 4 碗有 1 碗是冰山，把一群妖怪凍住不能動。', dmg: 46, rate: 0.95, range: 2.5, splash: 1.3, slow: 0.5 },
+      { name: '芒果冰山', desc: '每 4 碗放一次冰山，凍住周圍小怪最長 1.6 秒。', dmg: 46, rate: 0.95, range: 2.5, splash: 1.4, slow: 0.5 },
       { name: '暴雪綿綿冰', desc: '變成一直下雪，範圍內的妖怪慢 50%。', dmg: 46, rate: 1, range: 2.2, slow: 0.5, kind: 'aura' },
     ],
   },
@@ -121,9 +121,9 @@ const STALLS = {
   },
   sausage: {
     name: '香腸攤', short: '香腸', sign: '腸', fl: 'salty', kind: 'shot', vendor: '白鼻心',
-    cost: [80, 75, 130, 280], dmg: [14, 26, 46], rate: [1.05, 1.1, 1.15], range: [2.2, 2.3, 2.45],
+    cost: [80, 75, 130, 280], dmg: [16, 30, 53], rate: [1.05, 1.1, 1.15], range: [2.2, 2.3, 2.45],
     desc: '每一口都跟老闆擲骰子，擲到六就是 4 倍。', role: '看運氣',
-    how: '每次先擲骰子，擲到 6 威力變 4 倍。', use: '適合對付大隻、難餵飽的妖怪。',
+    how: '擲到 6 威力變 4 倍。連續兩次同點至少 2 倍，升成賭王後改擲三顆。', use: '適合對付大隻、難餵飽的妖怪。',
     spec: [
       { name: '十八啦賭王', desc: '一次擲 3 顆骰子，兩顆一樣威力 3 倍，三顆一樣 18 倍！', dmg: 74, rate: 1.25, range: 2.6 },
       { name: '大腸包小腸', desc: '會炸到周圍。每餵飽一隻，多賺 2 元。', dmg: 62, rate: 1.15, range: 2.6, splash: 0.85 },
@@ -163,20 +163,20 @@ const STALLS = {
   },
   egg: {
     name: '溫泉蛋攤', short: '溫泉蛋', sign: '蛋', fl: 'salty', kind: 'lay', vendor: '領角鴞',
-    cost: [100, 90, 155, 330], dmg: [40, 76, 132], rate: [0.45, 0.48, 0.52], range: [1.9, 2.05, 2.2], eggs: [4, 5, 6], splash: [0.6, 0.65, 0.7],
+    cost: [100, 90, 155, 330], dmg: [44, 84, 145], rate: [0.45, 0.48, 0.52], range: [1.9, 2.05, 2.2], eggs: [4, 5, 6], splash: [0.6, 0.65, 0.7],
     desc: '蛋放在路上慢慢泡，誰踩到誰就吃掉。', role: '先放好',
-    how: '把蛋放在路上，最多 {eggs} 顆。妖怪踩到就會吃掉。', use: '不怕霧，也餵得到隱形的妖怪。會飛的吃不到。',
+    how: '把蛋放在路上，最多 {eggs} 顆。踩到就炸開，讓周圍小怪短暫停步。', use: '不怕霧，也餵得到隱形的妖怪。會飛的吃不到。',
     spec: [
-      { name: '黃金溏心蛋', desc: '蛋變超大顆，炸到周圍，還會打暈踩到的妖怪。', dmg: 350, rate: 0.55, range: 2.4, eggs: 6, splash: 1 },
-      { name: '一籃十顆', desc: '放得更快，路上最多放 10 顆。', dmg: 145, rate: 1.25, range: 2.6, eggs: 10, splash: 0.75 },
+      { name: '黃金溏心蛋', desc: '蛋變超大顆，炸到周圍，最多暈 1.2 秒。', dmg: 380, rate: 0.55, range: 2.4, eggs: 6, splash: 1 },
+      { name: '一籃十顆', desc: '放得更快，路上最多放 10 顆。', dmg: 158, rate: 1.25, range: 2.6, eggs: 10, splash: 0.75 },
     ],
   },
   hawker: {
     name: '叫賣攤', short: '叫賣', sign: '賣', fl: null, kind: 'support', vendor: '五色鳥',
     cost: [100, 110, 190, 350], dmg: [0, 0, 0], rate: [1, 1, 1], range: [1.6, 1.8, 2.0],
-    haste: [0.14, 0.2, 0.28], tip: [0.1, 0.15, 0.22], lure: [2, 3, 5],
-    desc: '來來來！旁邊攤位手腳變快，妖怪也比較捨得花錢，還會把人潮拉過來。', role: '幫加速',
-    how: '讓旁邊的攤位快 {haste}%、多賺 {tip}%。自己不餵妖怪。', use: '適合擺在很多攤位中間。',
+    call: [1, 2, 2, 3], callTime: [.9, 1, 1.2, 1.4], callCd: 8, haste: [0.14, 0.2, 0.28], tip: [0.1, 0.15, 0.22], lure: [2, 3, 5],
+    desc: '來來來！旁邊攤位手腳變快，妖怪也比較捨得花錢，還會把人潮拉過來。', role: '攔客',
+    how: '鄰攤快 {haste}%、多賺 {tip}%。每 8 秒派五色鳥攔住地面小怪，滿級最多攔 3 隻。', use: '擺在路口和鄰攤之間。同一隻 10 秒內只攔一次。',
     spec: [
       { name: '買一送一', desc: '旁邊的攤位，有 22% 機率一次餵兩份。', haste: 0.3, tip: 0.25, range: 2.2, lure: 6, twin: 0.22 },
       { name: '清倉大拍賣', desc: '旁邊的攤位威力多 30%，妖怪多付 45% 的錢。', haste: 0.3, tip: 0.45, range: 2.2, lure: 6, boost: 0.3 },
@@ -212,7 +212,7 @@ const FOES = {
   lin: { name: '林投姐', hp: 400, spd: 0.8, coin: 0, cost: 1, gap: 2.4, r: 0.3, love: 'salty', aura: 'haste',
     desc: '讓旁邊的妖怪走快 28%。餵飽她不會拿到錢。', lore: '傳說她拿冥紙買肉粽，所以付不出真錢。' },
   chr: { name: '椅仔姑', hp: 240, spd: 0.8, coin: 14, cost: 1, gap: 2.4, r: 0.28, love: 'sweet', aura: 'shield',
-    desc: '每 5 秒幫旁邊的妖怪加一層保護罩。要先餵飽她。', lore: '坐在竹椅上的小女孩。' },
+    desc: '每 5 秒替附近小怪補盾，椅仔姑之間不能互補。粉紅條是剩餘護盾，先餵飽她！', lore: '坐在竹椅上的小女孩。' },
   wug: { name: '五鬼', hp: 120, spd: 1.05, coin: 7, cost: 1, gap: 0.45, r: 0.23, love: 'salty', steal: 3,
     desc: '一次來五隻。邊走邊拿你的錢，餵飽就會還你。', lore: '專門幫人搬錢的五個小鬼，這次搬到你的攤位來。' },
   ltn: { name: '天燈仔', hp: 105, spd: 0.42, coin: 9, cost: 1, gap: 1.0, r: 0.26, love: 'spicy', hate: 'icy', flammable: true, fly: true,
@@ -612,6 +612,7 @@ const DAILY_MODS = [
 
 /* ───────── 造型（純外觀，不影響強度）───────── */
 const SKINS = {
+  grove27: { name:'螢火之森', desc:'百鬼夜行與森林迷蹤全過，永久保留。', price:-1, seasonal:1 },
   spark27: { name:'星光夜市', desc:'夜市挑戰三關全過，永久保留。', price:-1, seasonal:1 },
   lantern27: { name: '走馬燈', desc: '元宵兩關各蓋一印，永久保留。', price: -1, seasonal: 1 },
   luckyred: { name: '開運紅包', desc: '年獸回來了！春節活動過關後永久保留。', price: -1, seasonal: 1 },
@@ -630,6 +631,7 @@ const SKINS = {
 
 /* 新花色的圖案：[顏色, 路徑] 是填色，[顏色, 路徑, 粗細, 透明度] 是線條。tools/skins.js 用同一份做出精緻版的圖 */
 const PATTERN = {
+  grove27: [['#103b46','M-40 -86H40V-35H-40Z'],['#24c49f','M-36 -76Q-20 -75 -19 -55Q-32 -56 -36 -76M32 -77Q14 -72 16 -54Q31 -59 32 -77M-10 -78Q5 -79 9 -61Q-4 -63 -10 -78'],['#fff592','M-15 -73l3 5 5 2 -5 2 -3 5 -2 -5 -5 -2 5 -2Z M12 -79l2 4 4 2 -4 2 -2 4 -2 -4 -4 -2 4 -2Z M0 -61l4 4 -4 4 -4 -4Z']],
   spark27: [['#432979','M-40 -86H40V-35H-40Z'],['#1ec5b2','M-32 -77L-16 -52L0 -77L16 -52L32 -77',4,1],['#ffe461','M0 -76L3 -69L10 -68L5 -63L6 -56L0 -59L-6 -56L-5 -63L-10 -68L-3 -69Z M-23 -70l5 5 -5 5 -5 -5Z M23 -70l5 5 -5 5 -5 -5Z']],
   lantern27: [['#174357','M-40 -86H40V-35H-40Z'], ['#ffdc70','M-32 -74 Q0 -58 32 -74',2,1], ['#f5433d','M-27 -69h10v10h-10Z M-7 -65h14v12H-7Z M17 -69h10v10H17Z'], ['#ffe080','M-22 -69v12 M0 -66v15 M22 -69v12',2,1]],
   luckyred: [['#be1e27','M-40 -82H40V-38H-40Z'],['#f74432','M-35 -78H35L0 -59Z'],['#ffd766','M-33 -76L0 -59L33 -76 M-36 -60H36',1.7,1],['#ffcc44','M-8 -68L0 -76L8 -68L0 -60Z M-26 -69L-21 -74L-16 -69L-21 -64Z M26 -69L21 -74L16 -69L21 -64Z'],['#b32323','M-2 -70H2V-66H-2Z']],
@@ -677,7 +679,40 @@ const TASKS = {
 Object.assign(NM, { SIGN, TASKS, FLAVORS, REACTIONS, SECRETS, TOOLS, BAG, ITEMS, ITEM_ORDER, PROPS, FOG, RAIN, STALLS, STALL_ORDER, FOES, FOE_ORDER, HEROES, HERO_ORDER, CARDS, PERKS, SPICE,
   WORLDS, STAGES, ENDLESS, DAILY_MODS, SKINS, PATTERN, PASS, COLS: 8, ROWS: 10 });
 /* 活動用原地圖，獨立關卡設定不參與主線解鎖和每日抽選。 */
+// 特殊地圖由路線生成道路格，和主線編號、星星、商店解鎖分開。
+function nightBoard(id,world,paths,trees,plots) {
+  const tiles=Array.from({length:10},()=>Array(8).fill('.')), edges={};
+  for(const [x,y] of trees) tiles[y][x]='T';
+  for(const [x,y] of plots) tiles[y][x]='o';
+  for(const [key,p] of Object.entries(paths)) {
+    edges[key]={p};
+    for(let i=1;i<p.length;i++){
+      const [x,y]=p[i-1],[a,b]=p[i], dx=Math.sign(a-x),dy=Math.sign(b-y);
+      for(let j=0;j<=Math.abs(a-x)+Math.abs(b-y);j++){
+        const row=tiles[y+dy*j], c=x+dx*j;
+        if(row&&c>=0&&c<8) row[c]='#';
+      }
+    }
+  }
+  return {id,add:1,world,map:tiles.map(r=>r.join('')),edges,spawns:Object.keys(paths),props:[],unlock:[]};
+}
+const NIGHT = {
+  'night-cross':nightBoard('night-cross',3,{
+    a:[[1,-1],[1,2],[4,2],[4,5]],b:[[8,1],[6,1],[6,5],[4,5]],
+    c:[[5,10],[5,7],[4,7],[4,5]],d:[[-1,8],[1,8],[1,5],[4,5]]
+  },[[0,1],[0,4],[2,0],[5,0],[7,3],[7,8],[2,9],[3,8]],[[2,1],[0,2],[1,3],[3,3],[5,2],[5,4],[7,4],[2,4],[3,6],[5,6],[6,7],[2,7],[0,6],[4,8],[6,9]]),
+  'night-grove':nightBoard('night-grove',0,{
+    a:[[1,1],[1,3],[3,3],[3,5]],b:[[6,2],[6,5],[3,5]],c:[[1,6],[1,8],[3,8],[3,5]]
+  },[[0,0],[1,0],[3,0],[4,0],[6,0],[7,0],[0,1],[5,1],[7,1],[7,2],[0,4],[5,3],[0,5],[6,7],[7,6],[7,8],[5,8],[0,9],[1,9],[4,9],[6,9],[7,9]],
+    [[2,2],[4,3],[3,2],[0,3],[1,4],[2,5],[4,4],[5,6],[5,2],[7,4],[2,7],[4,7],[4,8],[2,9]])
+};
 NM.FESTIVALS = {
+  wild: { name:'夜市奇襲', nested:true, permanent:true, dates:'奇襲雙關', skin:'grove27', levels:[
+    {map:'night-cross', title:'百鬼夜行', tip:'四面來客，守住中央供桌！粉紅條是護盾，先用珍奶餵飽椅仔姑。',must:['boba','cutlet','ice','sausage','egg','hawker'],
+      waves:['gho8/.5:a &mky6/.65:b','ppr16/.23:c &gho9/.52:d','chr3/1.2:a &mky8/.4:a &jsh4:b','fat4:d &ppr16/.23:c &mky8/.4:b','chr3/1.1:b &gho12/.3:b &wtr6:c &fat3:d &ppr12/.25:a','kng1:a &chr3/1.1:c &mky10/.5:c &gho9/.45:d &jsh6:b'],coins:760,hp:1.04,slope:.16,boss:.48,lives:12},
+    {map:'night-grove',title:'森林迷蹤',tip:'樹叢裡有三道門。出怪的門隨波次變化，先看發亮的門，再把蛋放到必經路段。',shuffle:true,must:['egg','hawker','boba','sausage','ice','cutlet'],
+      waves:['gho10/.42:a','mky8/.6:b &ppr12/.27:a','chr2/1.6:c &gho9/.48:c','jsh5:b &ppr20/.24:a','mky10/.42:c &jin1:a &fat4:a','chr3/1.2:a &gho12/.4:a &wtr7:b &fat5:c'],coins:660,hp:1.05,slope:.19,lives:10}
+  ] },
   special: { name:'夜市挑戰', permanent:true, dates:'常駐特殊關卡', skin:'spark27', levels:[
     { map:'1-2', title:'最後一份', tip:'只有 1 份供品，沒有秘方。用剉冰減速，讓雞排沿路餵一整排。', must:['boba','cutlet','ice','hotpot','tanghulu','soda'], waves:['gho8','mky9/.58','ppr20/.24 &gho6','fat3 &mky9','mky12/.5 &ppr18/.35 fat3'], coins:295, hp:1.15, slope:.24, lives:1, nocards:true },
     { map:'2-1', title:'追回糕盒', tip:'點心鬼沿原路抱走供品，跑出入口才會扣。用珍奶把牠引進遠路，來回各餵一次。', must:['boba','cutlet','ice','tanghulu','egg','soda'], waves:['bao2/2 &mky4','wtr5 &bao3/1.8','bao4/1.2 &mky10','gho12 &bao6/1.1','bao10/.9 &fat4'], coins:325, hp:1.2, slope:.18, lives:6 },
@@ -696,5 +731,5 @@ NM.festStage = (id, round = 0) => {
   if (!q.waves) return st;
   return { ...st, ...q, map: st.map, name:q.title, hint:q.tip, unlock:[], lift:null, day:null, was:null, hot:null };
 };
-NM.stageById = id => id === 'endless' ? ENDLESS : STAGES.find(s => s.id === id);
+NM.stageById = id => id === 'endless' ? ENDLESS : NIGHT[id] || STAGES.find(s => s.id === id);
 })(typeof window !== 'undefined' ? window : globalThis);
